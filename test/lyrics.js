@@ -29,7 +29,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
   const n2 = await now();
   check('The current line follows the song', n1.idx !== null && n2.idx !== null && Number(n2.idx) > Number(n1.idx), n1.t + 's line ' + n1.idx + ' -> ' + n2.t + 's line ' + n2.idx);
   check('The current line is kept near the middle', n2.y > 150 && n2.y < 560, 'at ' + n2.y + 'px');
-  check('The current line uses the accent colour', await ytm.evaluate(() => (() => { const probe = document.createElement('i'); probe.style.color = 'var(--app-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(document.querySelector('#ytmd-lyrics .line.now')).color === accent; })()));
+  check('The current line uses the accent colour', await until(() => ytm.evaluate(() => (() => { const probe = document.createElement('i'); probe.style.color = 'var(--app-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(document.querySelector('#ytmd-lyrics .line.now')).color === accent; })()), 3000));
   await require('./screen-grab')(app, path.join(__dirname, 'out', '16-lyrics.png'));
   const target = await ytm.evaluate(() => { const rows = document.querySelectorAll('#ytmd-lyrics .line'); const r = rows[Math.min(rows.length - 1, 25)]; return { time: Number(r.dataset.time), idx: r.dataset.index }; });
   await ytm.evaluate((i) => document.querySelectorAll('#ytmd-lyrics .line')[Number(i)].click(), target.idx);
@@ -61,6 +61,11 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
     return items.length;
   }), 10000);
   check('Up next shows the queue after leaving Lyrics', queue > 0, `${queue || 0} songs visible`);
+  const glide = await ytm.evaluate(() => ({
+    fade: Boolean(document.querySelector('ytmusic-player-page ytmusic-tab-renderer.ytmd-tab-in')),
+    panel: getComputedStyle(document.querySelector('ytmusic-player-page #side-panel')).transitionProperty,
+  }));
+  check('Changing tab fades the new tab in and the panels glide', glide.fade && /flex-grow/.test(glide.panel), JSON.stringify(glide));
 
   // No lyrics anywhere: the Lyrics tab hands over to Up next by itself.
   await app.evaluate(({ ipcMain }) => {
@@ -71,7 +76,9 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
   await sleep(4000);
   // Hide YouTube Music's own lyrics too, the moment they arrive.
   await ytm.evaluate(() => {
-    window.__noLyrics = new MutationObserver(() => document.querySelectorAll('ytmusic-player-page ytmusic-description-shelf-renderer').forEach((d) => d.remove()));
+    const wipe = () => document.querySelectorAll('ytmusic-player-page ytmusic-description-shelf-renderer').forEach((d) => d.remove());
+    wipe();
+    window.__noLyrics = new MutationObserver(wipe);
     window.__noLyrics.observe(document.querySelector('ytmusic-player-page'), { childList: true, subtree: true });
   });
   await ytm.evaluate((sel) => [...document.querySelectorAll(sel)].find((t) => /lyrics/i.test(t.textContent)).click(), tabs);

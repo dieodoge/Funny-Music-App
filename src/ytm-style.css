@@ -1163,9 +1163,9 @@ html[ytmd-page-cd] ytmusic-player[player-ui-state='PLAYER_PAGE_OPEN'] #song-imag
   visibility: hidden;
 }
 
-/* The big case: a deeper shadow and no pop-in (it grows with the page). */
+/* The big case: a deeper shadow, and a soft fade in (no spinning pop-in). */
 #ytmd-case.on-page {
-  animation: none;
+  animation: ytmd-fade-in 0.45s ease;
 }
 
 #ytmd-case.on-page .shadow {
@@ -1215,3 +1215,55 @@ html[ytmd-page-cd] ytmusic-player[player-ui-state='PLAYER_PAGE_OPEN'] #song-imag
   color: var(--app-on-accent);
 }
 
+
+/* ---------- smooth changes ---------- */
+
+@keyframes ytmd-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ytmd-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Switching tab (Up next, Lyrics, Related): the new tab's content rises in. */
+ytmusic-player-page ytmusic-tab-renderer.ytmd-tab-in {
+  animation: ytmd-rise-in 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Song / Video: the picture that comes up fades in instead of snapping. */
+ytmusic-player-page #song-image,
+ytmusic-player-page #song-video {
+  animation: ytmd-fade-in 0.45s ease;
+}
+
+/* The lyrics panel widening and narrowing glides. */
+ytmusic-player-page #side-panel,
+ytmusic-player-page #main-panel {
+  transition: flex-grow 0.5s cubic-bezier(0.22, 1, 0.36, 1), max-width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Tab labels and the Song / Video switch change colour gently. */
+ytmusic-player-page tp-yt-paper-tab,
+ytmusic-av-toggle .song-button,
+ytmusic-av-toggle .video-button {
+  transition: color 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ytmusic-player-page ytmusic-tab-renderer.ytmd-tab-in,
+  ytmusic-player-page #song-image,
+  ytmusic-player-page #song-video,
+  #ytmd-case.on-page {
+    animation: none;
+  }
+  ytmusic-player-page #side-panel,
+  ytmusic-player-page #main-panel {
+    transition: none;
+  }
+}

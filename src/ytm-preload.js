@@ -266,6 +266,15 @@ function turnCase(now) {
   }
   spin.box.style.transform = `rotateX(${spin.x.toFixed(2)}deg) rotateY(${spin.y.toFixed(2)}deg)`;
   spin.frame = requestAnimationFrame(turnCase);
+  // Briefly after a layout change the panels are still gliding: keep up with them.
+  if (now < (spin.followUntil || 0)) {
+    try {
+      syncCase();
+      syncPageCd();
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 function videoAreaShown() {
@@ -395,9 +404,12 @@ function syncCase() {
 
   // During an advert the case keeps showing the song's own artwork and title.
   if (!advert) {
+    // Album pictures can be asked for at any size: a large one keeps the big case sharp.
     const src = currentArt();
+    const large = src.replace(/=w\d+-h\d+/, '=w1200-h1200');
+    const pick = brokenArt.has(large) ? src : large;
     for (const img of host.querySelectorAll('img')) {
-      if (src && img.src !== src) img.src = src;
+      if (pick && img.src !== pick) img.src = pick;
     }
     const title = document.querySelector('ytmusic-player-bar .title');
     const byline = document.querySelector('ytmusic-player-bar .byline');
@@ -444,10 +456,14 @@ function syncCase() {
   left = Math.round(left);
   top = Math.round(top);
   spin.pageBox = onPage ? { cx: left + size / 2, cy: top + size / 2, scale } : null;
-  const scaleText = scale.toFixed(3);
-  if (host.style.scale !== scaleText) host.style.scale = scaleText;
-  if (host.style.left !== `${left}px`) host.style.left = `${left}px`;
-  if (host.style.top !== `${top}px`) host.style.top = `${top}px`;
+  // zoom (not scale) so the big case is drawn at its real size and stays sharp;
+  // a zoomed element's own left/top are zoomed too, hence the division.
+  const zoomText = scale.toFixed(3);
+  if (host.style.zoom !== zoomText) host.style.zoom = zoomText;
+  const x = `${((left + size / 2 - (size * scale) / 2) / scale).toFixed(2)}px`;
+  const y = `${((top + size / 2 - (size * scale) / 2) / scale).toFixed(2)}px`;
+  if (host.style.left !== x) host.style.left = x;
+  if (host.style.top !== y) host.style.top = y;
   host.style.right = 'auto';
   host.style.bottom = 'auto';
 
@@ -495,8 +511,11 @@ const lyricState = {
   manualShift: 0,
 };
 
+// The music player's own video element (the page can hold other, unrelated ones).
+const playerVideo = () => document.querySelector('ytmusic-player video') || document.querySelector('video');
+
 function currentTrack() {
-  const media = document.querySelector('video');
+  const media = playerVideo();
   const meta = navigator.mediaSession && navigator.mediaSession.metadata;
   if (!media || !meta || !meta.title || advertShowing()) return null;
   const duration = Number.isFinite(media.duration) ? media.duration : 0;
@@ -524,7 +543,7 @@ function buildLyrics() {
 
   list.addEventListener('click', (event) => {
     const line = event.target.closest('.line');
-    const media = document.querySelector('video');
+    const media = playerVideo();
     if (!line || !media) return;
     const time = Number(line.dataset.time);
     if (Number.isFinite(time)) {
@@ -630,7 +649,7 @@ function placeLines(instant) {
 function tickLyrics() {
   lyricState.frame = 0;
   const tab = lyricsTab();
-  const media = document.querySelector('video');
+  const media = playerVideo();
   if (!tab || !media || document.hidden || lyricState.status !== 'ready' || !lyricState.el || !lyricState.el.isConnected) return;
   // A touch early, so the line lights up as it starts being sung.
   const index = lineAt(media.currentTime + 0.25);
@@ -657,12 +676,17 @@ async function loadLyrics(track) {
   lyricState.status = 'loading';
   lyricState.lines = [];
   let result = null;
-  try {
-    result = await ipcRenderer.invoke('lyrics:get', track);
-  } catch {
-    result = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      result = await ipcRenderer.invoke('lyrics:get', track);
+    } catch {
+      result = { error: 'no answer' };
+    }
+    if (key !== lyricState.key) return; // the song changed while waiting
+    if (!result || !result.error) break;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
   }
-  if (key !== lyricState.key) return; // the song changed while waiting
+  if (key !== lyricState.key) return;
   if (result && Array.isArray(result.synced) && result.synced.length > 2) {
     lyricState.lines = result.synced;
     lyricState.status = 'ready';
@@ -671,10 +695,16 @@ async function loadLyrics(track) {
   } else if (result && result.plain && result.plain.trim()) {
     lyricState.lines = plainLines(result.plain);
     lyricState.status = 'plain';
-    lyricState.source = 'Lyrics from LRCLIB';
+    lyricState.source = 'Lyrics from LRCLIB (not timed for this song)';
     if (lyricState.list) fillLines();
   } else {
     lyricState.status = result && result.error ? 'error' : 'none';
+    // LRCLIB could not be reached: try this song again a little later.
+    if (lyricState.status === 'error') {
+      setTimeout(() => {
+        if (lyricState.key === key && lyricState.status === 'error') lyricState.key = '';
+      }, 15000);
+    }
   }
 }
 
@@ -694,9 +724,26 @@ function leaveEmptyLyrics(tab, show) {
   if (upNext) upNext.click();
 }
 
+// Lyrics are looked up once the song's title and length have both settled
+// (right after a change one can still belong to the previous song).
+const seen = { key: '', at: 0 };
 function syncLyrics() {
   const track = currentTrack();
-  if (track) loadLyrics(track);
+  if (track) {
+    const key = `${track.title}\n${track.artist}\n${Math.round(track.duration)}`;
+    if (key !== seen.key) {
+      seen.key = key;
+      seen.at = Date.now();
+      // Never run the previous song's lyrics against this one.
+      if (key !== lyricState.key && (lyricState.status === 'ready' || lyricState.status === 'plain')) {
+        lyricState.status = 'loading';
+        lyricState.lines = [];
+        lyricState.key = ''; // looked up afresh even if it flips back to the same song
+      }
+    } else if (Date.now() - seen.at >= 700) {
+      loadLyrics(track);
+    }
+  }
 
   const tab = lyricsTab();
   if (tab && (lyricState.status === 'none' || lyricState.status === 'error')) {
@@ -705,7 +752,7 @@ function syncLyrics() {
     if (words) {
       lyricState.lines = plainLines(words);
       lyricState.status = 'plain';
-      lyricState.source = 'Lyrics from YouTube Music';
+      lyricState.source = 'Lyrics from YouTube Music (not timed)';
       if (lyricState.list) fillLines();
     }
   }
@@ -783,6 +830,37 @@ function start() {
   window.addEventListener('yt-navigate-finish', () => {
     const panel = document.querySelector('ytmusic-app-layout > #content');
     if (panel && panel.scrollTop) panel.scrollTop = 0;
+  });
+
+  // Switching tab, song/video or opening the player: update the CD, the switch
+  // and the lyrics on the next frame instead of the next half-second check, and
+  // let the case follow the panels while they glide to their new size.
+  let quick = 0;
+  const quickSync = () => {
+    quick = 0;
+    try {
+      syncPageCd();
+      syncLyrics();
+      if (options.case3d || document.documentElement.hasAttribute('ytmd-page-cd') || (spin.el && !spin.el.hidden)) syncCase();
+      spin.followUntil = performance.now() + 700;
+    } catch {
+      /* the page is mid-update; the regular checks retry */
+    }
+  };
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      // The tab panel is reused for every tab: replay its fade-in when it changes.
+      if (change.attributeName === 'page-type' && change.target.localName === 'ytmusic-tab-renderer') {
+        change.target.classList.remove('ytmd-tab-in');
+        void change.target.offsetWidth;
+        change.target.classList.add('ytmd-tab-in');
+      }
+    }
+    if (!quick) quick = requestAnimationFrame(quickSync);
+  }).observe(document.documentElement, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['page-type', 'playback-mode', 'player-ui-state'],
   });
 
   // Synced lyrics: checked twice a second (cheap), animated only while the Lyrics tab is open.
