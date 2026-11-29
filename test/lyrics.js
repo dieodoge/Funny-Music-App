@@ -35,6 +35,23 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
   await sleep(1500);
   const n3 = await now();
   check('Clicking a line jumps the song there', Math.abs(n3.t - target.time) < 3 && n3.idx === target.idx, 'line ' + target.idx + ' at ' + Math.round(target.time) + 's, now ' + n3.t + 's');
+  // Untimed lyrics: make the lookup answer with words but no timing, then move
+  // to the next song so the lyrics are fetched again.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('lyrics:get');
+    ipcMain.handle('lyrics:get', () => ({ synced: [], plain: 'First untimed line\nSecond untimed line\n\nThird after a gap', instrumental: false }));
+  });
+  await ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); (n.querySelector('button') || n).click(); });
+  const plain = await until(() => ytm.evaluate(() => {
+    const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
+    if (s && s.offsetParent) s.click();
+    const l = document.getElementById('ytmd-lyrics');
+    if (!l || !l.isConnected || !l.classList.contains('plain')) return null;
+    return { rows: [...l.querySelectorAll('.line')].map((r) => (r.classList.contains('gap') ? '(gap)' : r.textContent)), credit: l.querySelector('.credit').textContent, now: l.querySelectorAll('.line.now').length };
+  }), 90000);
+  check('Songs without timing get the same big lyrics view', Boolean(plain) && plain.rows.join('|') === 'First untimed line|Second untimed line|(gap)|Third after a gap' && plain.now === 0, plain ? `${plain.rows.join(' | ')} — ${plain.credit}` : 'not shown');
+  await require('./screen-grab')(app, path.join(__dirname, 'out', '17-lyrics-untimed.png'));
+
   await app.close().catch(() => {});
   process.exit(failed ? 1 : 0);
 })();
