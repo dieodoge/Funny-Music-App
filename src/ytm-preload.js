@@ -748,6 +748,15 @@ function start() {
   }, 2000);
   scheduleSync();
 
+  // Move the CD case the moment the space changes (window resized, Colors panel).
+  window.addEventListener('resize', () => {
+    try {
+      if (spin.el && !spin.el.hidden) syncCase();
+    } catch {
+      /* ignore */
+    }
+  });
+
   // In glass mode the page scrolls inside the main panel; a newly opened page
   // starts at its top, as it does when the whole window scrolls.
   window.addEventListener('yt-navigate-finish', () => {

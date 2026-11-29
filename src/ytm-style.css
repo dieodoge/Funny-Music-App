@@ -913,10 +913,18 @@ ytmusic-app:has(ytmusic-app-layout[player-ui-state='INACTIVE']) {
 }
 
 /* No arrow buttons on any scrollbar; just the slim rounded thumb. */
+/* Every scroll area uses the slim rounded scrollbar above. (Setting the newer
+   scrollbar-width / scrollbar-color, as some page areas do, switches to Windows'
+   own scrollbar, which draws arrow buttons that sit on the panel edges.) */
+* {
+  scrollbar-width: auto !important;
+  scrollbar-color: auto !important;
+}
+
 ::-webkit-scrollbar-button {
-  display: none;
-  width: 0;
-  height: 0;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* The sidebar's content stops at the panel's inner edges, so its scrollbar
@@ -939,11 +947,6 @@ ytmusic-guide-renderer ::-webkit-scrollbar-thumb {
   border-width: 2px;
 }
 
-ytmusic-guide-renderer #sections,
-ytmusic-guide-renderer #items {
-  scrollbar-width: thin;
-  scrollbar-color: var(--app-surface2) transparent;
-}
 
 /* ---------- lyrics (Lyrics tab) ---------- */
 
@@ -1111,15 +1114,13 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
 
 /* ---------- CD colours (3D case and the now-playing CD) ---------- */
 
-/* Each style sets the case plastic, its edges, the hinge strip, the sides and
-   the shimmer on the disc. Smoke is the original look. */
+/* Each style sets the case plastic, its edges, the hinge strip and the sides.
+   Smoke is the original look. */
 html[ytmd-cd='clear'] {
   --case-plastic: rgba(235, 240, 248, 0.18);
   --case-edge: rgba(255, 255, 255, 0.55);
   --case-hinge: rgba(220, 228, 240, 0.35);
   --case-side: rgba(230, 236, 245, 0.45);
-  --cd-shine: conic-gradient(from 20deg, transparent, rgba(255, 255, 255, 0.55), transparent 22%, rgba(190, 220, 255, 0.45) 45%, transparent 60%, rgba(255, 255, 255, 0.4) 80%, transparent);
-  --cd-rim: rgba(255, 255, 255, 0.7);
 }
 
 html[ytmd-cd='accent'] {
@@ -1127,8 +1128,6 @@ html[ytmd-cd='accent'] {
   --case-edge: color-mix(in srgb, var(--app-accent) 70%, #fff);
   --case-hinge: color-mix(in srgb, var(--app-accent) 55%, #000);
   --case-side: color-mix(in srgb, var(--app-accent) 65%, #111);
-  --cd-shine: conic-gradient(from 20deg, transparent, color-mix(in srgb, var(--app-accent) 70%, transparent), transparent 25%, rgba(255, 255, 255, 0.4) 48%, transparent 62%, color-mix(in srgb, var(--app-accent) 60%, transparent) 82%, transparent);
-  --cd-rim: var(--app-accent);
 }
 
 html[ytmd-cd='pearl'] {
@@ -1136,8 +1135,6 @@ html[ytmd-cd='pearl'] {
   --case-edge: rgba(255, 255, 255, 0.9);
   --case-hinge: #e2d9cb;
   --case-side: #ebe3d6;
-  --cd-shine: conic-gradient(from 20deg, transparent, rgba(255, 240, 250, 0.7), transparent 24%, rgba(230, 245, 255, 0.6) 48%, transparent 62%, rgba(255, 250, 230, 0.6) 82%, transparent);
-  --cd-rim: #fbf8f2;
 }
 
 html[ytmd-cd='midnight'] {
@@ -1145,8 +1142,6 @@ html[ytmd-cd='midnight'] {
   --case-edge: rgba(140, 170, 255, 0.45);
   --case-hinge: #14264f;
   --case-side: #1c3268;
-  --cd-shine: conic-gradient(from 20deg, transparent, rgba(120, 160, 255, 0.55), transparent 24%, rgba(200, 220, 255, 0.4) 48%, transparent 62%, rgba(90, 130, 255, 0.5) 82%, transparent);
-  --cd-rim: #3b5db0;
 }
 
 html[ytmd-cd='holo'] {
@@ -1154,8 +1149,6 @@ html[ytmd-cd='holo'] {
   --case-edge: rgba(255, 255, 255, 0.8);
   --case-hinge: linear-gradient(#ff9bd8, #9bffe6, #9bb8ff, #ffe89b);
   --case-side: linear-gradient(90deg, #ff9bd8, #9bffe6, #9bb8ff, #ffe89b);
-  --cd-shine: conic-gradient(#ff8ad8, #8affe1, #8ab4ff, #ffe48a, #ff8ad8);
-  --cd-rim: #ffffff;
 }
 
 /* ---------- the CD on the now-playing page ---------- */

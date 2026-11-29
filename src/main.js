@@ -181,7 +181,7 @@ async function applyVariables() {
   view.webContents.send('ytmd-options', { case3d: store.case3d, cdStyle: store.cdStyle, pageCd: store.pageCd });
   const previous = variablesKey;
   try {
-    variablesKey = await view.webContents.insertCSS(theme.variablesCss(store.colors, { glass: store.glass, case3d: store.case3d }));
+    variablesKey = await view.webContents.insertCSS(theme.variablesCss(store.colors, { glass: store.glass }));
     if (previous) await view.webContents.removeInsertedCSS(previous);
   } catch {
     /* page went away mid-update */

@@ -195,7 +195,6 @@ body.maximized .icon-restore {
   padding: 4px 8px 8px 0;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 
 #drawer[hidden] {

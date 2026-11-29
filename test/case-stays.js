@@ -45,11 +45,12 @@ const check = (name, ok, detail = '') => {
       }),
     120000,
   );
-  // Close the full player so the small one (and the case) show.
+  // Wait out a page reload, then close the full player so the small one (and the case) show.
+  await until(() => ytm.evaluate(() => Boolean(document.querySelector('ytmusic-player-bar .toggle-player-page-button'))), 30000);
   await ytm.evaluate(() => {
     if (!document.querySelector('ytmusic-app-layout[player-page-open]')) return;
     const h = document.querySelector('ytmusic-player-bar .toggle-player-page-button');
-    (h.querySelector('button') || h).click();
+    if (h) (h.querySelector('button') || h).click();
   });
 
   const caseShown = () =>
@@ -101,7 +102,7 @@ const check = (name, ok, detail = '') => {
   });
   await step('pausing', () => ytm.evaluate(() => {
     const h = document.querySelector('ytmusic-player-bar #play-pause-button');
-    (h.querySelector('button') || h).click();
+    if (h) (h.querySelector('button') || h).click();
   }));
   const turning = await ytm.evaluate(async () => {
     const y = () => Number((document.querySelector('#ytmd-case .box').style.transform.match(/rotateY\(([-0-9.]+)deg\)/) || [])[1]);
@@ -112,7 +113,7 @@ const check = (name, ok, detail = '') => {
   check('Case keeps slowly turning while paused', turning > 1, `${turning.toFixed(1)}° in 1.5 s`);
   await step('playing again', () => ytm.evaluate(() => {
     const h = document.querySelector('ytmusic-player-bar #play-pause-button');
-    (h.querySelector('button') || h).click();
+    if (h) (h.querySelector('button') || h).click();
   }));
   watching = false;
   await watcher;
@@ -121,12 +122,12 @@ const check = (name, ok, detail = '') => {
   // The full now-playing page shows the big artwork, so the case steps aside.
   await ytm.evaluate(() => {
     const h = document.querySelector('ytmusic-player-bar .toggle-player-page-button');
-    (h.querySelector('button') || h).click();
+    if (h) (h.querySelector('button') || h).click();
   });
   check('Case steps aside for the full now-playing page', await until(async () => !(await caseShown()), 6000));
   await ytm.evaluate(() => {
     const h = document.querySelector('ytmusic-player-bar .toggle-player-page-button');
-    (h.querySelector('button') || h).click();
+    if (h) (h.querySelector('button') || h).click();
   });
   check('Case comes back when the now-playing page closes', await until(caseShown, 6000));
 

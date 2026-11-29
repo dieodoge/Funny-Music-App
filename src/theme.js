@@ -93,7 +93,6 @@ function palette(input) {
 // CSS custom properties shared by the shell and the YouTube Music page.
 // With `glass` on, the window uses Windows' frosted-glass backdrop: the desktop
 // shows through, blurred, and the panels become tinted, glossy sheets on top.
-// `case3d` only tells the page which style of mini album art to use.
 function variablesCss(input, options = {}) {
   const p = palette(input);
   const glass = Boolean(options.glass);
@@ -106,7 +105,6 @@ function variablesCss(input, options = {}) {
   --app-border:${glass ? `color-mix(in srgb, ${p.text} 16%, transparent)` : p.border};
   --app-muted:${p.muted};--app-on-accent:${p.onAccent};--app-accent-soft:${p.accentSoft};
   --app-solid:${p.surface};
-  --app-glass:${glass ? 1 : 0};--app-case3d:${options.case3d ? 1 : 0};
   color-scheme:${p.dark ? 'dark' : 'light'};
 }`;
   if (!glass) return vars;

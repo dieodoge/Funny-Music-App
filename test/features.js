@@ -194,7 +194,7 @@ async function waitForSong(ytm) {
   // ---------- glass background ----------
   const glassVars = () => ytm.evaluate(() => {
     const cs = getComputedStyle(document.documentElement);
-    return { glass: cs.getPropertyValue('--app-glass').trim(), base: cs.getPropertyValue('--app-base').trim(), html: cs.backgroundColor,
+    return { glass: cs.getPropertyValue('--app-base').trim() === 'transparent' ? '1' : '0', base: cs.getPropertyValue('--app-base').trim(), html: cs.backgroundColor,
       nav: getComputedStyle(document.querySelector('#nav-bar-background')).backgroundColor, scroller: getComputedStyle(document.querySelector('ytmusic-app-layout > #content')).position + '/' + getComputedStyle(document.querySelector('ytmusic-app-layout > #content')).overflowY, pageLayer: getComputedStyle(document.querySelector('ytmusic-browse-response, ytmusic-app-layout > #content > *')).backgroundColor,
       panel: getComputedStyle(document.querySelector('ytmusic-app'), '::after').backgroundColor,
       edge: getComputedStyle(document.querySelector('ytmusic-app'), '::after').borderTopWidth };
