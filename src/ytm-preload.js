@@ -678,12 +678,28 @@ async function loadLyrics(track) {
   }
 }
 
+// The Lyrics tab with nothing to show (no lyrics anywhere for this song) hands
+// over to Up next after a short wait, so YouTube Music's own lyrics can still arrive.
+let emptySince = 0;
+function leaveEmptyLyrics(tab, show) {
+  const settled = lyricState.status === 'none' || lyricState.status === 'error';
+  if (!tab || show || !settled) {
+    emptySince = 0;
+    return;
+  }
+  if (!emptySince) emptySince = Date.now();
+  if (Date.now() - emptySince < 2500) return;
+  emptySince = 0;
+  const upNext = document.querySelector('ytmusic-player-page tp-yt-paper-tab');
+  if (upNext) upNext.click();
+}
+
 function syncLyrics() {
   const track = currentTrack();
   if (track) loadLyrics(track);
 
   const tab = lyricsTab();
-  if (tab && lyricState.status === 'none') {
+  if (tab && (lyricState.status === 'none' || lyricState.status === 'error')) {
     const site = tab.querySelector('ytmusic-description-shelf-renderer .description');
     const words = site && site.textContent.trim();
     if (words) {
@@ -694,7 +710,12 @@ function syncLyrics() {
     }
   }
   const show = Boolean(tab && (lyricState.status === 'ready' || lyricState.status === 'plain'));
-  if (tab) tab.toggleAttribute('ytmd-synced', show);
+  // YouTube Music reuses one tab panel for every tab, so the mark must come off
+  // when another tab (Up next) takes it over, or that tab's content stays hidden.
+  for (const panel of document.querySelectorAll('ytmusic-tab-renderer')) {
+    panel.toggleAttribute('ytmd-synced', show && panel === tab);
+  }
+  leaveEmptyLyrics(tab, show);
   const page = document.querySelector('ytmusic-player-page');
   if (page) page.toggleAttribute('ytmd-lyrics-open', show);
   if (!show) {

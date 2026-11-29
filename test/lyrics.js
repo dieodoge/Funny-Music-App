@@ -53,6 +53,33 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
   check('Songs without timing get the same big lyrics view', Boolean(plain) && plain.rows.join('|') === 'First untimed line|Second untimed line|(gap)|Third after a gap' && plain.now === 0, plain ? `${plain.rows.join(' | ')} — ${plain.credit}` : 'not shown');
   await require('./screen-grab')(app, path.join(__dirname, 'out', '17-lyrics-untimed.png'));
 
+  // YouTube Music reuses the Lyrics panel for Up next: the queue must show there.
+  const tabs = 'ytmusic-player-page tp-yt-paper-tab';
+  await ytm.evaluate((sel) => document.querySelector(sel).click(), tabs);
+  const queue = await until(() => ytm.evaluate(() => {
+    const items = [...document.querySelectorAll('ytmusic-player-page ytmusic-player-queue-item')].filter((i) => i.getBoundingClientRect().height > 0);
+    return items.length;
+  }), 10000);
+  check('Up next shows the queue after leaving Lyrics', queue > 0, `${queue || 0} songs visible`);
+
+  // No lyrics anywhere: the Lyrics tab hands over to Up next by itself.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('lyrics:get');
+    ipcMain.handle('lyrics:get', () => ({ synced: [], plain: '', instrumental: false }));
+  });
+  await ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); (n.querySelector('button') || n).click(); });
+  await sleep(4000);
+  // Hide YouTube Music's own lyrics too, the moment they arrive.
+  await ytm.evaluate(() => {
+    window.__noLyrics = new MutationObserver(() => document.querySelectorAll('ytmusic-player-page ytmusic-description-shelf-renderer').forEach((d) => d.remove()));
+    window.__noLyrics.observe(document.querySelector('ytmusic-player-page'), { childList: true, subtree: true });
+  });
+  await ytm.evaluate((sel) => [...document.querySelectorAll(sel)].find((t) => /lyrics/i.test(t.textContent)).click(), tabs);
+  const opened = Date.now();
+  const switched = await until(() => ytm.evaluate((sel) => document.querySelector(sel).classList.contains('iron-selected'), tabs), 15000);
+  check('A Lyrics tab with no lyrics switches to Up next by itself', Boolean(switched), switched ? `after ${((Date.now() - opened) / 1000).toFixed(1)}s` : 'stayed on Lyrics');
+  await ytm.evaluate(() => window.__noLyrics.disconnect());
+
   await app.close().catch(() => {});
   process.exit(failed ? 1 : 0);
 })();
