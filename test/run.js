@@ -49,6 +49,7 @@ async function launch() {
   const shell = pages.find((p) => p.url().startsWith('file:'));
   const ytm = pages.find((p) => !p.url().startsWith('file:'));
   await until(() => ytm.evaluate(() => ['ytmusic-nav-bar', '#nav-bar-background', 'ytmusic-player-bar', 'ytmusic-guide-entry-renderer', '#ytmd-album-button'].every((s) => document.querySelector(s))), 60000);
+  require('./crash-watch')(app, ytm);
   await sleep(2500);
   return { app, shell, ytm };
 }
@@ -136,7 +137,9 @@ async function main() {
 
   // ---------- 1. it launches and shows YouTube Music in the new layout ----------
   check('App launches and loads music.youtube.com', ytm.url().startsWith('https://music.youtube.com'));
-  const layout = await ytm.evaluate(() => {
+  // Retried: YouTube Music sometimes reloads itself right after starting.
+  const layout = await until(() => ytm.evaluate(() => {
+    if (!['#nav-bar-background', 'ytmusic-player-bar', 'ytmusic-guide-renderer'].every((s) => document.querySelector(s))) return null;
     const r = (sel) => document.querySelector(sel)?.getBoundingClientRect();
     const guide = r('ytmusic-guide-renderer');
     const bar = r('ytmusic-player-bar');
@@ -148,7 +151,8 @@ async function main() {
       barArea: getComputedStyle(document.querySelector('ytmusic-player-bar')).gridTemplateAreas,
       bar,
     };
-  });
+  }), 30000);
+  if (!layout) console.log('page at start:', await ytm.evaluate(() => ({ url: location.href, missing: ['#nav-bar-background', 'ytmusic-player-bar', 'ytmusic-guide-renderer', 'ytmusic-app'].filter((s) => !document.querySelector(s)), title: document.title })).catch((e) => String(e).slice(0, 200)));
   check('Sidebar on the left with Home / Explore / Library', layout.guideLeft && ['Home', 'Explore', 'Library'].every((n) => layout.entries.includes(n)), layout.entries.join(', '));
   check('Custom layout CSS is applied to the page', layout.panel === '12px' && /middle start end/.test(layout.barArea));
   const s0 = await winState(app);

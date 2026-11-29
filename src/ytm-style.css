@@ -1267,3 +1267,8 @@ ytmusic-av-toggle .video-button {
     transition: none;
   }
 }
+
+/* The tab bar that sticks while scrolling (Library, Explore): the panel colour, not black. */
+ytmusic-tabs.stuck {
+  background-color: var(--app-panel) !important;
+}

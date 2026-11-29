@@ -157,6 +157,12 @@ ytmusic-app-layout > #content > *{margin-top:-64px !important;}
 ytmusic-app:has(ytmusic-app-layout[player-ui-state='INACTIVE']){--ytmd-bottom:0px;}
 ytmusic-app:has(#guide:not([opened])) ytmusic-app-layout > #content{--ytmd-panel-left:72px !important;}
 #nav-bar-background,#player-bar-background{background:${frost} !important;}
+/* Tab bars that stick while scrolling (Library, Explore...): flush with the
+   panel's top instead of a bar's height below it, and frosted, not black. */
+ytmusic-tabs{top:0 !important;}
+html ytmusic-tabs.stuck,html ytmusic-search-page.stuck ytmusic-header-renderer,html ytmusic-item-section-renderer.stuck #header{
+  background:${frost} !important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+}
 ytmusic-player-bar{background:transparent !important;}
 ytmusic-player-page{background:transparent !important;}
 /* The now-playing page sits on top of the browse page; hide what is under it. */

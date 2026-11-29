@@ -101,6 +101,7 @@ async function waitForSong(ytm) {
   // ---------- album art when the video has no picture ----------
   // A song has no picture in its video element; showing the video area for it
   // is exactly the "video doesn't show up" situation.
+  await waitForSong(ytm); // not during an advert (adverts keep the plain picture)
   // The video area is shown while the video element reports no picture.
   await ytm.evaluate(() => {
     const sim = document.getElementById('ytmd-test-song-layout');
@@ -109,6 +110,9 @@ async function waitForSong(ytm) {
     const v = document.querySelector('video');
     Object.defineProperty(v, 'videoWidth', { configurable: true, get: () => 0 });
   });
+  // The app's page helper runs in its own JavaScript world, which has its own view of the video: tell it too.
+  const inHelperWorld = (code) => app.evaluate(({ BrowserWindow }, c) => BrowserWindow.getAllWindows()[0].contentView.children[0].webContents.executeJavaScriptInIsolatedWorld(999, [{ code: c }]), code);
+  await inHelperWorld("Object.defineProperty(document.querySelector('ytmusic-player video'), 'videoWidth', { configurable: true, get: () => 0 })");
   const fallback = await until(() => ytm.evaluate(() => {
     const p = document.querySelector('ytmusic-player');
     return p.hasAttribute('ytmd-no-video') ? p.style.getPropertyValue('--ytmd-art') : null;
@@ -121,8 +125,10 @@ async function waitForSong(ytm) {
     const sim = document.getElementById('ytmd-test-song-layout');
     if (sim) sim.disabled = false;
   });
+  await inHelperWorld("delete document.querySelector('ytmusic-player video').videoWidth");
   check('Fallback goes away again when it is not needed', await until(() => ytm.evaluate(() => !document.querySelector('ytmusic-player').hasAttribute('ytmd-no-video')), 6000));
 
+  await waitForSong(ytm);
   await ytm.click('ytmusic-player-bar .toggle-player-page-button');
   const m1 = await until(async () => { const m = await mini(); return m.state === 'MINIPLAYER' ? m : null; }, 8000);
   await sleep(1500);
@@ -207,6 +213,18 @@ async function waitForSong(ytm) {
   check('In glass mode the page scrolls inside the main panel', Boolean(g) && g.scroller === 'fixed/auto', g ? g.scroller : '');
   const alpha = g ? Number((g.panel.match(/[\d.]+(?=\)$)/) || [1])[0]) : 1;
   check('Panels are lightly tinted glass with a bright edge', Boolean(g) && alpha > 0.05 && alpha < 0.5 && g.edge === '1px', g ? g.panel : '');
+  // The tab bar that sticks while scrolling (Library, Explore) is never plain black.
+  const tabBar = () => ytm.evaluate(() => {
+    const t = document.createElement('ytmusic-tabs');
+    t.classList.add('stuck');
+    document.querySelector('ytmusic-app-layout > #content > *').prepend(t);
+    const cs = getComputedStyle(t);
+    const r = { bg: cs.backgroundColor, top: cs.top };
+    t.remove();
+    return r;
+  });
+  const tb = await tabBar();
+  check('Glass: the sticky tab bar is frosted and flush with the panel top', tb.bg !== 'rgb(0, 0, 0)' && /[,/] 0\.\d+\)$/.test(tb.bg) && tb.top === '0px', JSON.stringify(tb));
   check('Title bar and settings panel go glass, tinted with the chosen colors', await shell.evaluate(() => document.documentElement.classList.contains('glass') && getComputedStyle(document.body).backgroundImage.includes('gradient') && getComputedStyle(document.documentElement).backgroundColor === 'rgba(0, 0, 0, 0)'));
   const during = await main(app);
   check('Window stays resizable and in place', during.resizable && during.count === 1 && ['x', 'y', 'width', 'height'].every((k) => during.bounds[k] === before.bounds[k]));
@@ -217,6 +235,8 @@ async function waitForSong(ytm) {
   await ytm.screenshot({ path: path.join(out, '12-glass.png'), omitBackground: true, timeout: 10000 }).catch(() => {});
   await shell.click('#toggle-glass');
   check('Switching glass off returns the solid look', await until(async () => { const v = await glassVars(); return v.glass === '0' && v.base !== 'transparent' && v.html !== 'rgba(0, 0, 0, 0)'; }, 6000));
+  const tbSolid = await tabBar();
+  check('Solid: the sticky tab bar uses the panel colour, not black', tbSolid.bg !== 'rgb(0, 0, 0)' && tbSolid.bg !== 'rgba(0, 0, 0, 0)', JSON.stringify(tbSolid));
   await shell.click('#btn-drawer-close');
 
   // ---------- sign-in page identity (nothing is typed into Google's form) ----------
