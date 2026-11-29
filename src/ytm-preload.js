@@ -235,7 +235,7 @@ function buildCase() {
     if (!spin.dragging) return;
     spin.dragging = false;
     host.classList.remove('dragging');
-    if (spin.moved < 5) {
+    if (spin.moved < 5 && !host.classList.contains('on-page')) {
       // A plain click (no drag) opens the full player, like the normal mini picture.
       spin.speed = CASE_SPIN;
       const toggle = document.querySelector('ytmusic-player-bar .toggle-player-page-button');
@@ -274,10 +274,96 @@ function videoAreaShown() {
 }
 
 // Settings sent by the app (see main.js): currently only the 3D case switch.
-const options = { case3d: false };
+const options = { case3d: false, cdStyle: 'smoke', pageCd: true };
 ipcRenderer.on('ytmd-options', (_event, next) => {
   Object.assign(options, next || {});
+  document.documentElement.setAttribute('ytmd-cd', String(options.cdStyle || 'smoke'));
+  syncPageCd();
 });
+
+// ---------- CD on the now-playing page ----------
+//
+// For songs, the big album picture on the now-playing page becomes a spinning
+// CD (styled by the CD colour setting). A small switch on top of it flips
+// between the CD and the plain album cover, and the choice is remembered.
+
+const PAGE_CD_ID = 'ytmd-page-cd-switch';
+
+function buildPageCdSwitch() {
+  const button = document.createElement('button');
+  button.id = PAGE_CD_ID;
+  button.type = 'button';
+  const cd = document.createElement('span');
+  cd.textContent = 'CD';
+  const cover = document.createElement('span');
+  cover.textContent = 'Cover';
+  button.append(cd, cover);
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    options.pageCd = !options.pageCd;
+    syncPageCd();
+    ipcRenderer.send('settings:set-page-cd', options.pageCd);
+  });
+  return button;
+}
+
+// Shown for a couple of seconds, then it fades; moving the mouse over the CD
+// area (or onto the switch) brings it back.
+let switchTimer = 0;
+function wakePageCdSwitch(button) {
+  button.classList.remove('idle');
+  clearTimeout(switchTimer);
+  switchTimer = setTimeout(() => button.classList.add('idle'), 2200);
+}
+
+document.addEventListener(
+  'pointermove',
+  (event) => {
+    const button = document.getElementById(PAGE_CD_ID);
+    if (!button) return;
+    const area = document.querySelector('ytmusic-player-page #main-panel');
+    const r = area && area.getBoundingClientRect();
+    if (r && event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom) {
+      wakePageCdSwitch(button);
+    }
+  },
+  { passive: true },
+);
+
+function syncPageCd() {
+  const root = document.documentElement;
+  const player = document.querySelector('ytmusic-player');
+  const pageOpen = Boolean(player && player.getAttribute('player-ui-state') === 'PLAYER_PAGE_OPEN');
+  const image = pageOpen && player.querySelector('#song-image');
+  const song = Boolean(image && image.getClientRects().length && !videoAreaShown() && !advertShowing());
+  root.toggleAttribute('ytmd-page-cd', song && Boolean(options.pageCd));
+
+  let button = document.getElementById(PAGE_CD_ID);
+  if (!song) {
+    if (button) button.remove();
+    return;
+  }
+  if (!button) {
+    button = buildPageCdSwitch();
+    wakePageCdSwitch(button);
+  }
+  // Lives beside the 3D case (above it), pinned to the cover's top-left corner.
+  if (button.parentElement !== document.body) document.body.append(button);
+  const box = options.pageCd && spin.pageBox;
+  const spot = image.getBoundingClientRect();
+  const x = box ? box.cx - 88 * box.scale + 10 : spot.left + 12;
+  const y = box ? box.cy - 78 * box.scale + 10 : spot.top + 12;
+  const left = `${Math.round(x)}px`;
+  const top = `${Math.round(y)}px`;
+  if (button.style.left !== left) button.style.left = left;
+  if (button.style.top !== top) button.style.top = top;
+  const label = options.pageCd ? 'Show the album cover' : 'Show the CD';
+  if (button.title !== label) {
+    button.title = label;
+    button.setAttribute('aria-label', label);
+  }
+  button.setAttribute('aria-pressed', String(Boolean(options.pageCd)));
+}
 
 function syncCase() {
   const root = document.documentElement;
@@ -293,7 +379,10 @@ function syncCase() {
   // The case stays up whenever something is loaded in the player and the full
   // now-playing page is not open, whatever YouTube Music does with its own
   // small player in the meantime (page changes, videos, adverts, closing it).
-  const wanted = options.case3d && hasTrack() && !/PLAYER_PAGE_OPEN|FULLSCREEN|INACTIVE/.test(state);
+  const corner = options.case3d && hasTrack() && !/PLAYER_PAGE_OPEN|FULLSCREEN|INACTIVE/.test(state);
+  // On the now-playing page the case replaces the album cover (CD / Cover switch).
+  const onPage = state === 'PLAYER_PAGE_OPEN' && root.hasAttribute('ytmd-page-cd');
+  const wanted = corner || onPage;
 
   if (!wanted) {
     if (spin.el && !spin.el.hidden) spin.el.hidden = true;
@@ -325,17 +414,38 @@ function syncCase() {
   // otherwise keep to the bottom-right corner above the player bar.
   const size = 200;
   const spot = player && state === 'MINIPLAYER' ? player.getBoundingClientRect() : null;
+  const area = onPage ? document.querySelector('ytmusic-player-page #main-panel') : null;
+  const cover = area ? area.getBoundingClientRect() : null;
+  host.classList.toggle('on-page', onPage);
   let left;
   let top;
-  if (spot && spot.width > 40 && spot.height > 40) {
+  let scale = 1;
+  if (cover && cover.width > 40 && cover.height > 40) {
+    // Sized to the album cover it stands in for.
+    // The visible case is 176 x 156 inside its 200px box; fill ~80% of the area.
+    // At least as big as the cover it replaces, filling ~80% of the area, never spilling out.
+    const art = player.querySelector('#song-image').getBoundingClientRect();
+    const wanted = Math.max(Math.min(art.width, art.height), Math.min(cover.width, cover.height * 1.12) * 0.8);
+    scale = Math.max(1, Math.min(wanted, cover.width * 0.95, cover.height * 1.05) / 176);
+    // Scaling happens around the middle, so centre the unscaled box on the cover.
+    left = cover.left + cover.width / 2 - size / 2;
+    top = cover.top + cover.height / 2 - size / 2;
+  } else if (spot && spot.width > 40 && spot.height > 40) {
     left = spot.left + spot.width / 2 - size / 2;
     top = spot.top + spot.height / 2 - size / 2;
   } else {
     left = innerWidth - size - 28;
     top = innerHeight - 88 - size - 22;
   }
-  left = Math.round(Math.max(8, Math.min(innerWidth - size - 8, left)));
-  top = Math.round(Math.max(72, Math.min(innerHeight - size - 8, top)));
+  if (!onPage) {
+    left = Math.max(8, Math.min(innerWidth - size - 8, left));
+    top = Math.max(72, Math.min(innerHeight - size - 8, top));
+  }
+  left = Math.round(left);
+  top = Math.round(top);
+  spin.pageBox = onPage ? { cx: left + size / 2, cy: top + size / 2, scale } : null;
+  const scaleText = scale.toFixed(3);
+  if (host.style.scale !== scaleText) host.style.scale = scaleText;
   if (host.style.left !== `${left}px`) host.style.left = `${left}px`;
   if (host.style.top !== `${top}px`) host.style.top = `${top}px`;
   host.style.right = 'auto';
@@ -448,6 +558,7 @@ function fillLines() {
     row.dataset.time = String(line.time);
     row.dataset.index = String(index);
     row.style.setProperty('--i', String(Math.min(index, 14)));
+    row.style.setProperty('--d', String(Math.min(index, 6)));
     if (line.text) {
       row.textContent = line.text;
     } else if (!Number.isFinite(line.time)) {
@@ -502,8 +613,8 @@ function placeLines(instant) {
   if (lyricState.status === 'plain') {
     const room = Math.max(0, list.offsetHeight - el.clientHeight + 80);
     lyricState.manualShift = Math.max(-room, Math.min(0, lyricState.manualShift));
-    list.style.transition = instant ? 'none' : '';
-    list.style.transform = `translateY(${Math.round(40 + lyricState.manualShift)}px)`;
+    list.classList.toggle('instant', Boolean(instant));
+    list.style.setProperty('--shift', `${Math.round(40 + lyricState.manualShift)}px`);
     return;
   }
   const row = list.children[Math.max(0, current)];
@@ -511,8 +622,9 @@ function placeLines(instant) {
   const target = row ? row.offsetTop + row.offsetHeight / 2 : 0;
   const follow = Date.now() > lyricState.manualUntil;
   if (follow) lyricState.manualShift = 0;
-  list.style.transition = instant ? 'none' : '';
-  list.style.transform = `translateY(${Math.round(centre - target + lyricState.manualShift)}px)`;
+  list.classList.toggle('instant', Boolean(instant));
+  // Each line moves itself, a little after the one before it (see the stylesheet).
+  list.style.setProperty('--shift', `${Math.round(centre - target + lyricState.manualShift)}px`);
 }
 
 function tickLyrics() {
@@ -527,6 +639,8 @@ function tickLyrics() {
     for (let i = 0; i < rows.length; i++) {
       rows[i].classList.toggle('now', i === index);
       rows[i].classList.toggle('past', i < index);
+      // Distance from the current line: further lines fade more and move a beat later.
+      rows[i].style.setProperty('--d', String(Math.min(Math.abs(i - index), 6)));
     }
     lyricState.current = index;
     placeLines(false);
@@ -645,6 +759,7 @@ function start() {
   setInterval(() => {
     if (document.hidden) return;
     try {
+      syncPageCd();
       syncLyrics();
     } catch {
       /* ignore */
@@ -666,7 +781,8 @@ function start() {
   }, 1000);
   setInterval(() => {
     // Nothing to do unless the 3D case is switched on (or still showing).
-    if (document.hidden || (!options.case3d && !(spin.el && !spin.el.hidden))) {
+    const pageCase = document.documentElement.hasAttribute('ytmd-page-cd');
+    if (document.hidden || (!options.case3d && !pageCase && !(spin.el && !spin.el.hidden))) {
       if (!options.case3d) document.documentElement.toggleAttribute('ytmd-ad', advertShowing() || videoAreaShown());
       return;
     }

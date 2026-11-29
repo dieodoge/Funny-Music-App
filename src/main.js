@@ -43,7 +43,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 // ---------- small JSON store (settings + window position) ----------
 
 const storeFile = () => path.join(app.getPath('userData'), 'ytm-desktop.json');
-let store = { colors: { ...theme.DEFAULT_COLORS }, glass: false, case3d: false, window: null };
+let store = { colors: { ...theme.DEFAULT_COLORS }, glass: false, case3d: false, cdStyle: 'smoke', pageCd: true, window: null };
+const isCdStyle = (id) => theme.CD_STYLES.some((style) => style.id === id);
 let saveTimer = null;
 
 function loadStore() {
@@ -52,6 +53,8 @@ function loadStore() {
     store.colors = theme.sanitize(raw.colors);
     store.glass = raw.glass === true;
     store.case3d = raw.case3d === true;
+    if (isCdStyle(raw.cdStyle)) store.cdStyle = raw.cdStyle;
+    store.pageCd = raw.pageCd !== false;
     if (raw.window && typeof raw.window === 'object') store.window = raw.window;
   } catch {
     /* first launch or unreadable file: keep defaults */
@@ -175,7 +178,7 @@ const layoutCss = () => fs.readFileSync(path.join(__dirname, 'ytm-style.css'), '
 
 async function applyVariables() {
   if (!view || !isMusicPage(view.webContents)) return;
-  view.webContents.send('ytmd-options', { case3d: store.case3d });
+  view.webContents.send('ytmd-options', { case3d: store.case3d, cdStyle: store.cdStyle, pageCd: store.pageCd });
   const previous = variablesKey;
   try {
     variablesKey = await view.webContents.insertCSS(theme.variablesCss(store.colors, { glass: store.glass, case3d: store.case3d }));
@@ -195,7 +198,7 @@ function applyTheme() {
     win.setBackgroundColor(paint);
   }
   if (view) view.setBackgroundColor(paint);
-  sendToShell('theme', { colors: store.colors, palette: p, glass: store.glass, case3d: store.case3d });
+  sendToShell('theme', { colors: store.colors, palette: p, glass: store.glass, case3d: store.case3d, cdStyle: store.cdStyle });
   applyVariables();
 }
 
@@ -266,6 +269,14 @@ function createWindow() {
   // While music plays the page asks "leave site?". There is no such dialog in
   // this app, so without this the Sign in, Reload and Home buttons would do nothing.
   wc.on('will-prevent-unload', (event) => event.preventDefault());
+  // If the music page ever crashes, bring it back instead of leaving a blank window.
+  wc.on('render-process-gone', (_event, details) => {
+    if (details.reason === 'clean-exit' || rebuilding) return;
+    console.error('Music page stopped:', details.reason);
+    setTimeout(() => {
+      if (!wc.isDestroyed()) wc.loadURL(HOME_URL);
+    }, 1000);
+  });
   wc.on('did-navigate', sendNavState);
   wc.on('did-navigate-in-page', sendNavState);
   wc.on('page-title-updated', (_e, title) => sendToShell('page:title', title));
@@ -351,6 +362,8 @@ ipcMain.handle('settings:get', () => ({
   palette: theme.palette(store.colors),
   glass: store.glass,
   case3d: store.case3d,
+  cdStyle: store.cdStyle,
+  cdStyles: theme.CD_STYLES,
   presets: theme.PRESETS,
   defaults: theme.DEFAULT_COLORS,
 }));
@@ -375,6 +388,21 @@ ipcMain.on('settings:set-glass', (_event, on) => {
 });
 
 // Flat spinning disc or the 3D CD case for the mini album art.
+ipcMain.on('settings:set-cd-style', (_event, id) => {
+  if (!isCdStyle(id)) return;
+  store.cdStyle = id;
+  saveStoreSoon();
+  applyTheme();
+});
+
+// The CD / cover switch on the now-playing page (sent from the music page itself).
+ipcMain.on('settings:set-page-cd', (event, on) => {
+  if (!view || event.sender !== view.webContents) return;
+  store.pageCd = Boolean(on);
+  saveStoreSoon();
+  applyTheme();
+});
+
 ipcMain.on('settings:set-case3d', (_event, on) => {
   store.case3d = Boolean(on);
   saveStoreSoon();

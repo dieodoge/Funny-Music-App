@@ -185,7 +185,7 @@ async function waitForSong(ytm) {
   const c5 = await caseState();
   check('Case settles back upright after letting go', Math.abs(c5.x - 10) < 6, `tilt ${c5.x}°`);
   await ytm.mouse.click(c5.cx, c5.cy);
-  check('Clicking the case opens the full player', await until(async () => (await mini()).state === 'PLAYER_PAGE_OPEN' && !(await caseState()).shown, 8000));
+  check('Clicking the case opens the full player (where it becomes the big CD)', await until(async () => (await mini()).state === 'PLAYER_PAGE_OPEN' && (await ytm.evaluate(() => { const c = document.getElementById('ytmd-case'); return Boolean(c && !c.hidden && c.classList.contains('on-page')); })), 8000));
   await press('ytmusic-player-bar .toggle-player-page-button');
   await until(async () => (await caseState()).shown, 8000);
   await shell.click('#toggle-case3d');

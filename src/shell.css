@@ -475,3 +475,57 @@ html.glass input[type='color'] {
   background: color-mix(in srgb, var(--app-text) 22%, transparent);
   border-radius: 3px;
 }
+
+/* ---------- CD color swatches ---------- */
+
+.cd-row {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+
+.cd-styles {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.cd-style {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 0 5px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: transparent;
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.cd-style:hover {
+  background: var(--app-surface);
+}
+
+.cd-style.active {
+  border-color: var(--app-accent);
+  box-shadow: inset 0 0 0 1px var(--app-accent);
+}
+
+/* A tiny disc with a hole, in each style's colour. */
+.cd-style i {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  -webkit-mask: radial-gradient(circle, transparent 0 3px, #000 3.5px);
+  mask: radial-gradient(circle, transparent 0 3px, #000 3.5px);
+}
+
+.cd-smoke i { background: linear-gradient(135deg, #3a3a44, #121216); }
+.cd-clear i { background: linear-gradient(135deg, rgba(255, 255, 255, 0.85), rgba(200, 210, 225, 0.35)); }
+.cd-accent i { background: linear-gradient(135deg, var(--app-accent), color-mix(in srgb, var(--app-accent) 45%, #000)); }
+.cd-pearl i { background: linear-gradient(135deg, #fbf8f2, #d9d0c3); }
+.cd-midnight i { background: linear-gradient(135deg, #2b4a8f, #0b1530); }
+.cd-holo i { background: conic-gradient(#ff8ad8, #8affe1, #8ab4ff, #ffe48a, #ff8ad8); }

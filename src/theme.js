@@ -16,6 +16,16 @@ const PRESETS = [
   { id: 'peacock-honeydew', name: 'Peacock & Honeydew', accent: '#d8f5c6', background: '#0e4a57', text: '#f0fbf4' },
 ];
 
+// Looks for the CD (the 3D case and the disc on the now-playing page).
+const CD_STYLES = [
+  { id: 'smoke', name: 'Smoke' },
+  { id: 'clear', name: 'Clear' },
+  { id: 'accent', name: 'Accent' },
+  { id: 'pearl', name: 'Pearl' },
+  { id: 'midnight', name: 'Midnight' },
+  { id: 'holo', name: 'Holo' },
+];
+
 const DEFAULT_COLORS = {
   accent: PRESETS[0].accent,
   background: PRESETS[0].background,
@@ -137,10 +147,17 @@ ytmusic-app-layout > #content{
   top:64px !important;bottom:calc(var(--ytmd-bottom, var(--app-bar-h)) + var(--app-gap)) !important;
   overflow-x:hidden !important;overflow-y:auto !important;overscroll-behavior:contain;
   margin:0 !important;
+  /* Cut to the panel's own rounded shape, just inside its border, and let the
+     cards fade out over the last few pixels instead of touching the line. */
+  --ytmd-panel-left:240px;
+  clip-path:inset(2px 2px 2px calc(var(--ytmd-panel-left) + 2px) round 11px);
+  -webkit-mask-image:linear-gradient(transparent, #000 18px, #000 calc(100% - 34px), transparent calc(100% - 4px));
+  mask-image:linear-gradient(transparent, #000 18px, #000 calc(100% - 34px), transparent calc(100% - 4px));
 }
 /* The page normally leaves room for the top bar itself; inside the panel it is not needed. */
 ytmusic-app-layout > #content > *{margin-top:-64px !important;}
 ytmusic-app:has(ytmusic-app-layout[player-ui-state='INACTIVE']){--ytmd-bottom:0px;}
+ytmusic-app:has(#guide:not([opened])) ytmusic-app-layout > #content{--ytmd-panel-left:72px !important;}
 #nav-bar-background,#player-bar-background{background:${frost} !important;}
 ytmusic-player-bar{background:transparent !important;}
 ytmusic-player-page{background:transparent !important;}
@@ -148,4 +165,4 @@ ytmusic-player-page{background:transparent !important;}
 ytmusic-app-layout[player-page-open] > #content{visibility:hidden !important;}`;
 }
 
-module.exports = { PRESETS, DEFAULT_COLORS, sanitize, palette, variablesCss, isHex };
+module.exports = { CD_STYLES, PRESETS, DEFAULT_COLORS, sanitize, palette, variablesCss, isHex };

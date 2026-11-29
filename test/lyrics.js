@@ -14,6 +14,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
   const app = await electron.launch({ args: [path.join(__dirname, '..')], env: { ...process.env, YTM_TEST: '1', YTM_USER_DATA: profile } });
   await sleep(9000);
   const ytm = app.windows().find(p => !p.url().startsWith('file:'));
+  require('./crash-watch')(app, ytm);
   await require('./pick-song')(ytm, until, sleep);
   for (let i = 0; i < 60; i++) { await sleep(1000); const ok = await ytm.evaluate(() => { const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button'); if (s && s.offsetParent) s.click(); return !document.querySelector('ytmusic-player .ad-showing') && document.querySelector('video').currentTime > 1; }); if (ok) break; }
   await ytm.evaluate(() => { const t = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')].find(t => /lyrics/i.test(t.textContent)); t.click(); });
@@ -28,7 +29,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
   const n2 = await now();
   check('The current line follows the song', n1.idx !== null && n2.idx !== null && Number(n2.idx) > Number(n1.idx), n1.t + 's line ' + n1.idx + ' -> ' + n2.t + 's line ' + n2.idx);
   check('The current line is kept near the middle', n2.y > 150 && n2.y < 560, 'at ' + n2.y + 'px');
-  check('The current line uses the accent colour', await ytm.evaluate(() => getComputedStyle(document.querySelector('#ytmd-lyrics .line.now')).color === getComputedStyle(document.querySelector('ytmusic-player-bar #play-pause-button')).backgroundColor));
+  check('The current line uses the accent colour', await ytm.evaluate(() => (() => { const probe = document.createElement('i'); probe.style.color = 'var(--app-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(document.querySelector('#ytmd-lyrics .line.now')).color === accent; })()));
   await require('./screen-grab')(app, path.join(__dirname, 'out', '16-lyrics.png'));
   const target = await ytm.evaluate(() => { const rows = document.querySelectorAll('#ytmd-lyrics .line'); const r = rows[Math.min(rows.length - 1, 25)]; return { time: Number(r.dataset.time), idx: r.dataset.index }; });
   await ytm.evaluate((i) => document.querySelectorAll('#ytmd-lyrics .line')[Number(i)].click(), target.idx);
@@ -41,7 +42,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
     ipcMain.removeHandler('lyrics:get');
     ipcMain.handle('lyrics:get', () => ({ synced: [], plain: 'First untimed line\nSecond untimed line\n\nThird after a gap', instrumental: false }));
   });
-  await ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); (n.querySelector('button') || n).click(); });
+  await until(() => ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); if (n) (n.querySelector('button') || n).click(); return Boolean(n); }), 30000);
   const plain = await until(() => ytm.evaluate(() => {
     const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
     if (s && s.offsetParent) s.click();
