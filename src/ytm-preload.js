@@ -365,17 +365,18 @@ function scheduleSync() {
 
 // ---------- synced lyrics in the Lyrics tab ----------
 //
-// When the Lyrics tab is open and timed lyrics exist for the song, they are
-// shown line by line: the line being sung is lit in the accent color, the view
-// keeps it centred, and clicking a line jumps the song there. Without timed
-// lyrics, YouTube Music's own lyrics are left as they are.
+// When the Lyrics tab is open the lyrics are shown large, over a blurred copy
+// of the album art. With timed lyrics (LRCLIB) the line being sung pops up in
+// the accent color, the view keeps it centred, and clicking a line jumps the
+// song there. Without timing the same look is used, scrolled by hand, with the
+// words from LRCLIB or from YouTube Music's own Lyrics tab.
 
 const LYRICS_ID = 'ytmd-lyrics';
 const lyricState = {
   key: '',
   lines: [],
-  status: 'idle', // idle | loading | ready | none | error
-  plainFromSite: false,
+  status: 'idle', // idle | loading | ready (timed) | plain (untimed) | none | error
+  source: '',
   el: null,
   list: null,
   current: -2,
@@ -446,8 +447,11 @@ function fillLines() {
     row.className = 'line';
     row.dataset.time = String(line.time);
     row.dataset.index = String(index);
+    row.style.setProperty('--i', String(Math.min(index, 14)));
     if (line.text) {
       row.textContent = line.text;
+    } else if (!Number.isFinite(line.time)) {
+      row.classList.add('gap');
     } else {
       // A gap in the singing: three soft dots.
       row.classList.add('pause');
@@ -456,6 +460,23 @@ function fillLines() {
     list.append(row);
   });
   lyricState.current = -2;
+  lyricState.manualShift = 0;
+  if (lyricState.el) {
+    lyricState.el.classList.toggle('plain', lyricState.status === 'plain');
+    lyricState.el.querySelector('.credit').textContent = lyricState.source;
+    // Replay the entrance animation for the new song.
+    list.classList.remove('enter');
+    void list.offsetWidth;
+    list.classList.add('enter');
+  }
+}
+
+// Untimed lyrics: one entry per line, no time.
+function plainLines(textBlock) {
+  return String(textBlock)
+    .split(/\r?\n/)
+    .map((line) => ({ time: NaN, text: line.trim() }))
+    .filter((line, i, all) => line.text || (i > 0 && all[i - 1].text)); // collapse blank runs to one gap
 }
 
 function lineAt(time) {
@@ -478,6 +499,13 @@ function lineAt(time) {
 function placeLines(instant) {
   const { el, list, current } = lyricState;
   if (!el || !list) return;
+  if (lyricState.status === 'plain') {
+    const room = Math.max(0, list.offsetHeight - el.clientHeight + 80);
+    lyricState.manualShift = Math.max(-room, Math.min(0, lyricState.manualShift));
+    list.style.transition = instant ? 'none' : '';
+    list.style.transform = `translateY(${Math.round(40 + lyricState.manualShift)}px)`;
+    return;
+  }
   const row = list.children[Math.max(0, current)];
   const centre = el.clientHeight * 0.42;
   const target = row ? row.offsetTop + row.offsetHeight / 2 : 0;
@@ -524,6 +552,12 @@ async function loadLyrics(track) {
   if (result && Array.isArray(result.synced) && result.synced.length > 2) {
     lyricState.lines = result.synced;
     lyricState.status = 'ready';
+    lyricState.source = 'Synced lyrics from LRCLIB';
+    if (lyricState.list) fillLines();
+  } else if (result && result.plain && result.plain.trim()) {
+    lyricState.lines = plainLines(result.plain);
+    lyricState.status = 'plain';
+    lyricState.source = 'Lyrics from LRCLIB';
     if (lyricState.list) fillLines();
   } else {
     lyricState.status = result && result.error ? 'error' : 'none';
@@ -535,20 +569,37 @@ function syncLyrics() {
   if (track) loadLyrics(track);
 
   const tab = lyricsTab();
-  const show = Boolean(tab && lyricState.status === 'ready');
+  if (tab && lyricState.status === 'none') {
+    const site = tab.querySelector('ytmusic-description-shelf-renderer .description');
+    const words = site && site.textContent.trim();
+    if (words) {
+      lyricState.lines = plainLines(words);
+      lyricState.status = 'plain';
+      lyricState.source = 'Lyrics from YouTube Music';
+      if (lyricState.list) fillLines();
+    }
+  }
+  const show = Boolean(tab && (lyricState.status === 'ready' || lyricState.status === 'plain'));
   if (tab) tab.toggleAttribute('ytmd-synced', show);
+  const page = document.querySelector('ytmusic-player-page');
+  if (page) page.toggleAttribute('ytmd-lyrics-open', show);
   if (!show) {
     if (lyricState.el && lyricState.el.isConnected) lyricState.el.remove();
     return;
   }
   const host = lyricState.el || buildLyrics();
+  const art = currentArt();
+  const artValue = art ? `url("${art.replace(/["\\\n]/g, '')}")` : 'none';
+  if (host.style.getPropertyValue('--ytmd-lyrics-art') !== artValue) host.style.setProperty('--ytmd-lyrics-art', artValue);
   if (host.parentElement !== tab) {
     tab.prepend(host);
     fillLines();
+    placeLines(true);
   } else if (lyricState.list.children.length !== lyricState.lines.length) {
     fillLines();
+    placeLines(true);
   }
-  if (!lyricState.frame) lyricState.frame = requestAnimationFrame(tickLyrics);
+  if (lyricState.status === 'ready' && !lyricState.frame) lyricState.frame = requestAnimationFrame(tickLyrics);
 }
 
 function start() {

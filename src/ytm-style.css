@@ -406,7 +406,7 @@ ytmusic-player-bar #play-pause-button {
 }
 
 ytmusic-player-bar #play-pause-button:hover {
-  transform: scale(1.06);
+  transform: scale(1.04);
 }
 
 ytmusic-player-bar #play-pause-button yt-icon {
@@ -945,13 +945,20 @@ ytmusic-guide-renderer #items {
   scrollbar-color: var(--app-surface2) transparent;
 }
 
-/* ---------- synced lyrics (Lyrics tab) ---------- */
+/* ---------- lyrics (Lyrics tab) ---------- */
+
+/* More room for the lyrics: the side panel takes about half the page and the
+   album art shrinks to fit. */
+ytmusic-player-page[ytmd-lyrics-open] #side-panel {
+  flex: 1.15 1 0% !important;
+  max-width: 820px !important;
+}
 
 ytmusic-tab-renderer[ytmd-synced] {
   overflow: hidden !important;
 }
 
-/* YouTube Music's own block of lyrics steps aside while the synced ones show. */
+/* YouTube Music's own lyrics step aside while ours show. */
 ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   display: none !important;
 }
@@ -959,66 +966,135 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
 #ytmd-lyrics {
   position: relative;
   height: 100%;
-  min-height: 240px;
+  min-height: 260px;
   overflow: hidden;
+  isolation: isolate;
+  border-radius: 16px;
   user-select: none;
+  /* A soft wash of the accent colour under everything. */
+  background: radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--app-accent) 26%, transparent), transparent 70%),
+    color-mix(in srgb, var(--app-bg) 55%, transparent);
+}
+
+/* Blurred album art behind the words, like a light-box. */
+#ytmd-lyrics::before {
+  content: '';
+  position: absolute;
+  inset: -40px;
+  z-index: -1;
+  background: var(--ytmd-lyrics-art, none) center / cover no-repeat;
+  filter: blur(46px) saturate(1.5);
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 /* Lines fade in at the top and out at the bottom. */
 #ytmd-lyrics .viewport {
   position: absolute;
-  inset: 0 0 24px 0;
+  inset: 0 0 26px 0;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 80%, transparent);
-  mask-image: linear-gradient(transparent, #000 16%, #000 80%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 15%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 15%, #000 82%, transparent);
 }
 
 #ytmd-lyrics .lines {
-  padding: 0 14px 0 6px;
-  transition: transform 0.55s cubic-bezier(0.22, 0.8, 0.2, 1);
+  padding: 0 40px 0 22px;
+  transition: transform 0.6s cubic-bezier(0.22, 0.9, 0.24, 1);
   will-change: transform;
 }
 
 #ytmd-lyrics .line {
-  margin: 0 0 16px;
-  font: 700 22px/1.32 'YouTube Sans', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
-  letter-spacing: -0.01em;
+  margin: 0 0 18px;
+  font: 800 clamp(22px, 2.4vw, 32px) / 1.22 'YouTube Sans', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
+  letter-spacing: -0.015em;
   color: color-mix(in srgb, var(--app-text) 34%, transparent);
+  filter: blur(1.4px);
   cursor: pointer;
   transform-origin: left center;
-  transition: color 0.35s ease, transform 0.35s ease, opacity 0.35s ease, text-shadow 0.35s ease;
+  /* The overshoot makes the current line "pop" as it lights up. */
+  transition: color 0.4s ease, filter 0.4s ease, opacity 0.4s ease, text-shadow 0.4s ease,
+    transform 0.5s cubic-bezier(0.34, 1.6, 0.64, 1);
   text-shadow: none !important;
 }
 
 #ytmd-lyrics .line.past {
-  color: color-mix(in srgb, var(--app-text) 52%, transparent);
+  color: color-mix(in srgb, var(--app-text) 50%, transparent);
+  filter: blur(0.8px);
 }
 
-/* The line being sung: accent colour with a soft glow of the same colour. */
+/* The line being sung: full colour, sharp, a little bigger, glowing. */
 #ytmd-lyrics .line.now {
   color: var(--app-accent);
-  transform: scale(1.045);
-  text-shadow: 0 0 22px color-mix(in srgb, var(--app-accent) 40%, transparent) !important;
-}
-
-#ytmd-lyrics .line.pause {
-  font-size: 18px;
-  letter-spacing: 0.3em;
+  filter: none;
+  transform: scale(1.04);
+  text-shadow: 0 0 26px color-mix(in srgb, var(--app-accent) 45%, transparent) !important;
 }
 
 #ytmd-lyrics .line:hover {
   color: var(--app-text);
+  filter: none;
 }
 
 #ytmd-lyrics .line.now:hover {
   color: var(--app-accent);
 }
 
+/* A gap in the singing: three dots that breathe while it lasts. */
+#ytmd-lyrics .line.pause {
+  font-size: 22px;
+  letter-spacing: 0.35em;
+}
+
+#ytmd-lyrics .line.pause.now {
+  animation: ytmd-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes ytmd-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Untimed lyrics: everything readable at once, scrolled by hand. */
+#ytmd-lyrics.plain .line {
+  color: color-mix(in srgb, var(--app-text) 82%, transparent);
+  filter: none;
+  cursor: default;
+  font-size: clamp(19px, 2vw, 26px);
+}
+
+#ytmd-lyrics.plain .line.gap {
+  height: 14px;
+  margin: 0;
+}
+
+/* Lines pop in one after another when a song's lyrics first appear. */
+#ytmd-lyrics .lines.enter .line {
+  animation: ytmd-line-in 0.55s cubic-bezier(0.34, 1.5, 0.64, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+@keyframes ytmd-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+}
+
 #ytmd-lyrics .credit {
   position: absolute;
-  left: 6px;
-  bottom: 6px;
+  left: 22px;
+  bottom: 8px;
   font: 500 11px/1 Roboto, 'Segoe UI', sans-serif;
   color: var(--app-muted);
-  opacity: 0.8;
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ytmd-lyrics .lines,
+  #ytmd-lyrics .line,
+  #ytmd-lyrics .lines.enter .line {
+    transition: none !important;
+    animation: none !important;
+  }
 }
