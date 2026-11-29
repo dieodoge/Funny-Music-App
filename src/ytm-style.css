@@ -926,6 +926,8 @@ ytmusic-app:has(ytmusic-app-layout[player-ui-state='INACTIVE']) {
   width: calc(240px - var(--app-gap)) !important;
   height: calc(100vh - 64px - var(--ytmd-bottom) - var(--app-gap) - 6px) !important;
   padding-right: 4px !important;
+  /* The page reserves room for its player bar here; the height above already leaves it out. */
+  padding-bottom: 8px !important;
   overflow: hidden !important;
 }
 
