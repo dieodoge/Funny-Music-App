@@ -531,6 +531,13 @@ ytmusic-player-page {
   border-radius: var(--app-radius);
 }
 
+/* The open page reaches a gap further down than the panel outline: cut it to
+   the outline, just inside its edge, so nothing pokes out at any window size.
+   (Only while open: the small corner player lives inside this page too.) */
+ytmusic-app-layout[player-page-open] ytmusic-player-page {
+  clip-path: inset(1px 1px calc(var(--app-gap) + 1px) 1px round calc(var(--app-radius) - 1px));
+}
+
 /* ---------- buttons drawn by the page that ignore its color variables ---------- */
 
 .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal {
@@ -651,6 +658,9 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
   width: 200px;
   height: 200px;
   perspective: 760px;
+  /* The whole case is one layer, redrawn whole every frame of the turn, so no
+     thin line of old pixels is left where an edge was a frame ago. */
+  will-change: transform;
   z-index: 2147483000;
   cursor: grab;
   touch-action: none;
@@ -677,6 +687,8 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
 }
 
 #ytmd-case .face {
+  /* Smooth edges while turning instead of jagged single-pixel lines. */
+  outline: 1px solid transparent;
   position: absolute;
   box-sizing: border-box;
   overflow: hidden;

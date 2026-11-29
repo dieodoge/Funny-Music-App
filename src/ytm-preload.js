@@ -637,7 +637,12 @@ function placeLines(instant) {
     return;
   }
   const row = list.children[Math.max(0, current)];
-  const centre = el.clientHeight * 0.42;
+  // Centre within the part of the lyrics box that is on screen: the box can be
+  // taller than the window (seen signed in), which put the sung line off the bottom.
+  const box = el.getBoundingClientRect();
+  const top = Math.max(box.top, 0);
+  const visible = Math.max(120, Math.min(box.bottom, innerHeight - 90) - top);
+  const centre = top - box.top + visible * 0.42;
   const target = row ? row.offsetTop + row.offsetHeight / 2 : 0;
   const follow = Date.now() > lyricState.manualUntil;
   if (follow) lyricState.manualShift = 0;

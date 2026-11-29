@@ -77,7 +77,8 @@ const check = (name, ok, detail = '') => {
 
   const s1 = await until(async () => { const s = await state(); return s.shown ? s : null; }, 10000);
   check('3D CD replaces the cover on the now-playing page, at least as big', s1 && s1.coverHidden && s1.size >= s1.cover, s1 ? `${s1.size}px over a ${s1.cover}px cover (${mode === 'simulated' ? 'simulated song' : 'real song'})` : 'not shown');
-  const sharp = await ytm.evaluate(() => {
+  // Waits for the large picture to finish loading (it can take a moment).
+  const sharp = await until(() => ytm.evaluate(() => {
     const c = document.getElementById('ytmd-case');
     const r = c.getBoundingClientRect();
     const p = document.querySelector('ytmusic-player-page #main-panel').getBoundingClientRect();
@@ -88,9 +89,11 @@ const check = (name, ok, detail = '') => {
       off: Math.round(Math.hypot(r.x + r.width / 2 - (p.x + p.width / 2), r.y + r.height / 2 - (p.y + p.height / 2))),
       art: img.naturalWidth,
     };
-  });
+  }).then((v) => (v.art ? v : null)), 10000) || { zoom: 0, scale: '', off: 99, art: 0 };
   check('The big CD is drawn at full size, with large art', sharp.zoom > 1 && !sharp.scale && sharp.art >= 500, `zoom ${sharp.zoom}, art ${sharp.art}px`);
   check('The big CD sits centred on the cover area', sharp.off <= 3, `${sharp.off}px off centre`);
+  const clip = await ytm.evaluate(() => getComputedStyle(document.querySelector('ytmusic-player-page')).clipPath);
+  check('The open now-playing page is cut to the panel outline', clip.startsWith('inset('), clip);
   await sleep(1500);
   const s2 = await state();
   check('It spins by itself', s1 && s2.turn - s1.turn > 8, s1 ? `${Math.round(s1.turn)}° → ${Math.round(s2.turn)}°` : '');

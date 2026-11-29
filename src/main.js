@@ -121,17 +121,46 @@ function rememberBounds() {
   saveStoreSoon();
 }
 
-function layout() {
-  if (!win || win.isDestroyed() || !view) return;
+// The music area makes room for the Colors panel by gliding narrower (and back
+// wider when it closes) over a quarter of a second, instead of jumping.
+const DRAWER_GLIDE_MS = 260;
+let drawerShown = 0; // how much room the panel has right now, in pixels
+let drawerGlide = null;
+
+function placeView(drawer) {
   const [width, height] = win.getContentSize();
-  const drawer = drawerOpen ? Math.min(DRAWER_WIDTH, Math.max(0, width - 400)) : 0;
+  const room = Math.min(drawer, Math.max(0, width - 400));
   view.setBounds({
     x: 0,
     y: TITLE_BAR_HEIGHT,
-    width: Math.max(0, width - drawer),
+    width: Math.max(0, Math.round(width - room)),
     height: Math.max(0, height - TITLE_BAR_HEIGHT),
   });
-  fitPage(width - drawer);
+  fitPage(width - room);
+}
+
+function layout() {
+  if (!win || win.isDestroyed() || !view) return;
+  const target = drawerOpen ? DRAWER_WIDTH : 0;
+  clearInterval(drawerGlide);
+  drawerGlide = null;
+  if (Math.abs(target - drawerShown) < 1 || !win.isVisible()) {
+    drawerShown = target;
+    placeView(target);
+    return;
+  }
+  const from = drawerShown;
+  const start = Date.now();
+  drawerGlide = setInterval(() => {
+    if (!win || win.isDestroyed() || !view) return clearInterval(drawerGlide);
+    const t = Math.min(1, (Date.now() - start) / DRAWER_GLIDE_MS);
+    drawerShown = from + (target - from) * (1 - (1 - t) ** 3); // ease out
+    placeView(drawerShown);
+    if (t >= 1) {
+      clearInterval(drawerGlide);
+      drawerGlide = null;
+    }
+  }, 16);
 }
 
 // Below about 800px YouTube Music switches to a cramped phone-style player bar.
