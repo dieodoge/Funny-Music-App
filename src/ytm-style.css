@@ -1284,3 +1284,16 @@ ytmusic-av-toggle .video-button {
 ytmusic-tabs.stuck {
   background-color: var(--app-panel) !important;
 }
+
+/* Hovering an album or playlist picture: YouTube Music only darkens the top of
+   it, in a square that ignores the rounded corners. Instead the whole picture
+   dims evenly, cut to its own rounded shape (round artist pictures stay round). */
+ytmusic-two-row-item-renderer:not([has-circle-cropped-thumbnail]) .thumbnail-overlay,
+ytmusic-two-row-item-renderer:not([has-circle-cropped-thumbnail]) .ripple {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+ytmusic-two-row-item-renderer ytmusic-background-overlay-renderer {
+  --ytmusic-background-overlay-background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.3)) !important;
+}
