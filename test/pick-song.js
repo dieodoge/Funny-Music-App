@@ -34,8 +34,10 @@ module.exports.preferSong = async function preferSong(ytm, until) {
       const p = document.querySelector('ytmusic-player');
       const img = p && p.querySelector('#song-image');
       const ad = document.querySelector('ytmusic-player .ad-showing');
-      return Boolean(!ad && p.getAttribute('playback-mode') === 'ATV_PREFERRED' && img && img.getClientRects().length);
+      return Boolean(p && !ad && p.getAttribute('playback-mode') === 'ATV_PREFERRED' && img && img.getClientRects().length);
     });
+  // Wait out a page reload (the player is briefly missing while YouTube Music restarts).
+  await until(() => ytm.evaluate(() => Boolean(document.querySelector('ytmusic-player') && document.querySelector('ytmusic-player-bar .next-button'))), 30000);
   for (let attempt = 0; attempt < 8; attempt++) {
     await ytm.evaluate(() => {
       const skip = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
@@ -47,7 +49,7 @@ module.exports.preferSong = async function preferSong(ytm, until) {
     if (await ytm.evaluate(() => Boolean(document.querySelector('ytmusic-player .ad-showing')))) continue;
     await ytm.evaluate(() => {
       const next = document.querySelector('ytmusic-player-bar .next-button');
-      (next.querySelector('button') || next).click();
+      if (next) (next.querySelector('button') || next).click();
     });
     await sleep(3000);
   }

@@ -14,6 +14,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
   const app = await electron.launch({ args: [path.join(__dirname, '..')], env: { ...process.env, YTM_TEST: '1', YTM_USER_DATA: profile } });
   await sleep(9000);
   const ytm = app.windows().find(p => !p.url().startsWith('file:'));
+  require('./crash-watch')(app, ytm);
   await require('./pick-song')(ytm, until, sleep);
   for (let i = 0; i < 60; i++) { await sleep(1000); const ok = await ytm.evaluate(() => { const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button'); if (s && s.offsetParent) s.click(); return !document.querySelector('ytmusic-player .ad-showing') && document.querySelector('video').currentTime > 1; }); if (ok) break; }
   await ytm.evaluate(() => { const t = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')].find(t => /lyrics/i.test(t.textContent)); t.click(); });
@@ -28,7 +29,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
   const n2 = await now();
   check('The current line follows the song', n1.idx !== null && n2.idx !== null && Number(n2.idx) > Number(n1.idx), n1.t + 's line ' + n1.idx + ' -> ' + n2.t + 's line ' + n2.idx);
   check('The current line is kept near the middle', n2.y > 150 && n2.y < 560, 'at ' + n2.y + 'px');
-  check('The current line uses the accent colour', await ytm.evaluate(() => getComputedStyle(document.querySelector('#ytmd-lyrics .line.now')).color === getComputedStyle(document.querySelector('ytmusic-player-bar #play-pause-button')).backgroundColor));
+  check('The current line uses the accent colour', await until(() => ytm.evaluate(() => (() => { const probe = document.createElement('i'); probe.style.color = 'var(--app-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(document.querySelector('#ytmd-lyrics .line.now')).color === accent; })()), 3000));
   await require('./screen-grab')(app, path.join(__dirname, 'out', '16-lyrics.png'));
   const target = await ytm.evaluate(() => { const rows = document.querySelectorAll('#ytmd-lyrics .line'); const r = rows[Math.min(rows.length - 1, 25)]; return { time: Number(r.dataset.time), idx: r.dataset.index }; });
   await ytm.evaluate((i) => document.querySelectorAll('#ytmd-lyrics .line')[Number(i)].click(), target.idx);
@@ -41,7 +42,7 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
     ipcMain.removeHandler('lyrics:get');
     ipcMain.handle('lyrics:get', () => ({ synced: [], plain: 'First untimed line\nSecond untimed line\n\nThird after a gap', instrumental: false }));
   });
-  await ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); (n.querySelector('button') || n).click(); });
+  await until(() => ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); if (n) (n.querySelector('button') || n).click(); return Boolean(n); }), 30000);
   const plain = await until(() => ytm.evaluate(() => {
     const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
     if (s && s.offsetParent) s.click();
@@ -51,6 +52,40 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
   }), 90000);
   check('Songs without timing get the same big lyrics view', Boolean(plain) && plain.rows.join('|') === 'First untimed line|Second untimed line|(gap)|Third after a gap' && plain.now === 0, plain ? `${plain.rows.join(' | ')} — ${plain.credit}` : 'not shown');
   await require('./screen-grab')(app, path.join(__dirname, 'out', '17-lyrics-untimed.png'));
+
+  // YouTube Music reuses the Lyrics panel for Up next: the queue must show there.
+  const tabs = 'ytmusic-player-page tp-yt-paper-tab';
+  await ytm.evaluate((sel) => document.querySelector(sel).click(), tabs);
+  const queue = await until(() => ytm.evaluate(() => {
+    const items = [...document.querySelectorAll('ytmusic-player-page ytmusic-player-queue-item')].filter((i) => i.getBoundingClientRect().height > 0);
+    return items.length;
+  }), 10000);
+  check('Up next shows the queue after leaving Lyrics', queue > 0, `${queue || 0} songs visible`);
+  const glide = await ytm.evaluate(() => ({
+    fade: Boolean(document.querySelector('ytmusic-player-page ytmusic-tab-renderer.ytmd-tab-in')),
+    panel: getComputedStyle(document.querySelector('ytmusic-player-page #side-panel')).transitionProperty,
+  }));
+  check('Changing tab fades the new tab in and the panels glide', glide.fade && /flex-grow/.test(glide.panel), JSON.stringify(glide));
+
+  // No lyrics anywhere: the Lyrics tab hands over to Up next by itself.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('lyrics:get');
+    ipcMain.handle('lyrics:get', () => ({ synced: [], plain: '', instrumental: false }));
+  });
+  await ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); (n.querySelector('button') || n).click(); });
+  await sleep(4000);
+  // Hide YouTube Music's own lyrics too, the moment they arrive.
+  await ytm.evaluate(() => {
+    const wipe = () => document.querySelectorAll('ytmusic-player-page ytmusic-description-shelf-renderer').forEach((d) => d.remove());
+    wipe();
+    window.__noLyrics = new MutationObserver(wipe);
+    window.__noLyrics.observe(document.querySelector('ytmusic-player-page'), { childList: true, subtree: true });
+  });
+  await ytm.evaluate((sel) => [...document.querySelectorAll(sel)].find((t) => /lyrics/i.test(t.textContent)).click(), tabs);
+  const opened = Date.now();
+  const switched = await until(() => ytm.evaluate((sel) => document.querySelector(sel).classList.contains('iron-selected'), tabs), 15000);
+  check('A Lyrics tab with no lyrics switches to Up next by itself', Boolean(switched), switched ? `after ${((Date.now() - opened) / 1000).toFixed(1)}s` : 'stayed on Lyrics');
+  await ytm.evaluate(() => window.__noLyrics.disconnect());
 
   await app.close().catch(() => {});
   process.exit(failed ? 1 : 0);

@@ -235,7 +235,7 @@ function buildCase() {
     if (!spin.dragging) return;
     spin.dragging = false;
     host.classList.remove('dragging');
-    if (spin.moved < 5) {
+    if (spin.moved < 5 && !host.classList.contains('on-page')) {
       // A plain click (no drag) opens the full player, like the normal mini picture.
       spin.speed = CASE_SPIN;
       const toggle = document.querySelector('ytmusic-player-bar .toggle-player-page-button');
@@ -266,6 +266,15 @@ function turnCase(now) {
   }
   spin.box.style.transform = `rotateX(${spin.x.toFixed(2)}deg) rotateY(${spin.y.toFixed(2)}deg)`;
   spin.frame = requestAnimationFrame(turnCase);
+  // Briefly after a layout change the panels are still gliding: keep up with them.
+  if (now < (spin.followUntil || 0)) {
+    try {
+      syncCase();
+      syncPageCd();
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 function videoAreaShown() {
@@ -274,10 +283,96 @@ function videoAreaShown() {
 }
 
 // Settings sent by the app (see main.js): currently only the 3D case switch.
-const options = { case3d: false };
+const options = { case3d: false, cdStyle: 'smoke', pageCd: true };
 ipcRenderer.on('ytmd-options', (_event, next) => {
   Object.assign(options, next || {});
+  document.documentElement.setAttribute('ytmd-cd', String(options.cdStyle || 'smoke'));
+  syncPageCd();
 });
+
+// ---------- CD on the now-playing page ----------
+//
+// For songs, the big album picture on the now-playing page becomes a spinning
+// CD (styled by the CD colour setting). A small switch on top of it flips
+// between the CD and the plain album cover, and the choice is remembered.
+
+const PAGE_CD_ID = 'ytmd-page-cd-switch';
+
+function buildPageCdSwitch() {
+  const button = document.createElement('button');
+  button.id = PAGE_CD_ID;
+  button.type = 'button';
+  const cd = document.createElement('span');
+  cd.textContent = 'CD';
+  const cover = document.createElement('span');
+  cover.textContent = 'Cover';
+  button.append(cd, cover);
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    options.pageCd = !options.pageCd;
+    syncPageCd();
+    ipcRenderer.send('settings:set-page-cd', options.pageCd);
+  });
+  return button;
+}
+
+// Shown for a couple of seconds, then it fades; moving the mouse over the CD
+// area (or onto the switch) brings it back.
+let switchTimer = 0;
+function wakePageCdSwitch(button) {
+  button.classList.remove('idle');
+  clearTimeout(switchTimer);
+  switchTimer = setTimeout(() => button.classList.add('idle'), 2200);
+}
+
+document.addEventListener(
+  'pointermove',
+  (event) => {
+    const button = document.getElementById(PAGE_CD_ID);
+    if (!button) return;
+    const area = document.querySelector('ytmusic-player-page #main-panel');
+    const r = area && area.getBoundingClientRect();
+    if (r && event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom) {
+      wakePageCdSwitch(button);
+    }
+  },
+  { passive: true },
+);
+
+function syncPageCd() {
+  const root = document.documentElement;
+  const player = document.querySelector('ytmusic-player');
+  const pageOpen = Boolean(player && player.getAttribute('player-ui-state') === 'PLAYER_PAGE_OPEN');
+  const image = pageOpen && player.querySelector('#song-image');
+  const song = Boolean(image && image.getClientRects().length && !videoAreaShown() && !advertShowing());
+  root.toggleAttribute('ytmd-page-cd', song && Boolean(options.pageCd));
+
+  let button = document.getElementById(PAGE_CD_ID);
+  if (!song) {
+    if (button) button.remove();
+    return;
+  }
+  if (!button) {
+    button = buildPageCdSwitch();
+    wakePageCdSwitch(button);
+  }
+  // Lives beside the 3D case (above it), pinned to the cover's top-left corner.
+  if (button.parentElement !== document.body) document.body.append(button);
+  const box = options.pageCd && spin.pageBox;
+  const spot = image.getBoundingClientRect();
+  const x = box ? box.cx - 88 * box.scale + 10 : spot.left + 12;
+  const y = box ? box.cy - 78 * box.scale + 10 : spot.top + 12;
+  const left = `${Math.round(x)}px`;
+  const top = `${Math.round(y)}px`;
+  if (button.style.left !== left) button.style.left = left;
+  if (button.style.top !== top) button.style.top = top;
+  const label = options.pageCd ? 'Show the album cover' : 'Show the CD';
+  if (button.title !== label) {
+    button.title = label;
+    button.setAttribute('aria-label', label);
+  }
+  button.setAttribute('aria-pressed', String(Boolean(options.pageCd)));
+}
 
 function syncCase() {
   const root = document.documentElement;
@@ -293,7 +388,10 @@ function syncCase() {
   // The case stays up whenever something is loaded in the player and the full
   // now-playing page is not open, whatever YouTube Music does with its own
   // small player in the meantime (page changes, videos, adverts, closing it).
-  const wanted = options.case3d && hasTrack() && !/PLAYER_PAGE_OPEN|FULLSCREEN|INACTIVE/.test(state);
+  const corner = options.case3d && hasTrack() && !/PLAYER_PAGE_OPEN|FULLSCREEN|INACTIVE/.test(state);
+  // On the now-playing page the case replaces the album cover (CD / Cover switch).
+  const onPage = state === 'PLAYER_PAGE_OPEN' && root.hasAttribute('ytmd-page-cd');
+  const wanted = corner || onPage;
 
   if (!wanted) {
     if (spin.el && !spin.el.hidden) spin.el.hidden = true;
@@ -306,9 +404,12 @@ function syncCase() {
 
   // During an advert the case keeps showing the song's own artwork and title.
   if (!advert) {
+    // Album pictures can be asked for at any size: a large one keeps the big case sharp.
     const src = currentArt();
+    const large = src.replace(/=w\d+-h\d+/, '=w1200-h1200');
+    const pick = brokenArt.has(large) ? src : large;
     for (const img of host.querySelectorAll('img')) {
-      if (src && img.src !== src) img.src = src;
+      if (pick && img.src !== pick) img.src = pick;
     }
     const title = document.querySelector('ytmusic-player-bar .title');
     const byline = document.querySelector('ytmusic-player-bar .byline');
@@ -325,19 +426,44 @@ function syncCase() {
   // otherwise keep to the bottom-right corner above the player bar.
   const size = 200;
   const spot = player && state === 'MINIPLAYER' ? player.getBoundingClientRect() : null;
+  const area = onPage ? document.querySelector('ytmusic-player-page #main-panel') : null;
+  const cover = area ? area.getBoundingClientRect() : null;
+  host.classList.toggle('on-page', onPage);
   let left;
   let top;
-  if (spot && spot.width > 40 && spot.height > 40) {
+  let scale = 1;
+  if (cover && cover.width > 40 && cover.height > 40) {
+    // Sized to the album cover it stands in for.
+    // The visible case is 176 x 156 inside its 200px box; fill ~80% of the area.
+    // At least as big as the cover it replaces, filling ~80% of the area, never spilling out.
+    const art = player.querySelector('#song-image').getBoundingClientRect();
+    const wanted = Math.max(Math.min(art.width, art.height), Math.min(cover.width, cover.height * 1.12) * 0.8);
+    scale = Math.max(1, Math.min(wanted, cover.width * 0.95, cover.height * 1.05) / 176);
+    // Scaling happens around the middle, so centre the unscaled box on the cover.
+    left = cover.left + cover.width / 2 - size / 2;
+    top = cover.top + cover.height / 2 - size / 2;
+  } else if (spot && spot.width > 40 && spot.height > 40) {
     left = spot.left + spot.width / 2 - size / 2;
     top = spot.top + spot.height / 2 - size / 2;
   } else {
     left = innerWidth - size - 28;
     top = innerHeight - 88 - size - 22;
   }
-  left = Math.round(Math.max(8, Math.min(innerWidth - size - 8, left)));
-  top = Math.round(Math.max(72, Math.min(innerHeight - size - 8, top)));
-  if (host.style.left !== `${left}px`) host.style.left = `${left}px`;
-  if (host.style.top !== `${top}px`) host.style.top = `${top}px`;
+  if (!onPage) {
+    left = Math.max(8, Math.min(innerWidth - size - 8, left));
+    top = Math.max(72, Math.min(innerHeight - size - 8, top));
+  }
+  left = Math.round(left);
+  top = Math.round(top);
+  spin.pageBox = onPage ? { cx: left + size / 2, cy: top + size / 2, scale } : null;
+  // zoom (not scale) so the big case is drawn at its real size and stays sharp;
+  // a zoomed element's own left/top are zoomed too, hence the division.
+  const zoomText = scale.toFixed(3);
+  if (host.style.zoom !== zoomText) host.style.zoom = zoomText;
+  const x = `${((left + size / 2 - (size * scale) / 2) / scale).toFixed(2)}px`;
+  const y = `${((top + size / 2 - (size * scale) / 2) / scale).toFixed(2)}px`;
+  if (host.style.left !== x) host.style.left = x;
+  if (host.style.top !== y) host.style.top = y;
   host.style.right = 'auto';
   host.style.bottom = 'auto';
 
@@ -385,8 +511,11 @@ const lyricState = {
   manualShift: 0,
 };
 
+// The music player's own video element (the page can hold other, unrelated ones).
+const playerVideo = () => document.querySelector('ytmusic-player video') || document.querySelector('video');
+
 function currentTrack() {
-  const media = document.querySelector('video');
+  const media = playerVideo();
   const meta = navigator.mediaSession && navigator.mediaSession.metadata;
   if (!media || !meta || !meta.title || advertShowing()) return null;
   const duration = Number.isFinite(media.duration) ? media.duration : 0;
@@ -414,7 +543,7 @@ function buildLyrics() {
 
   list.addEventListener('click', (event) => {
     const line = event.target.closest('.line');
-    const media = document.querySelector('video');
+    const media = playerVideo();
     if (!line || !media) return;
     const time = Number(line.dataset.time);
     if (Number.isFinite(time)) {
@@ -448,6 +577,7 @@ function fillLines() {
     row.dataset.time = String(line.time);
     row.dataset.index = String(index);
     row.style.setProperty('--i', String(Math.min(index, 14)));
+    row.style.setProperty('--d', String(Math.min(index, 6)));
     if (line.text) {
       row.textContent = line.text;
     } else if (!Number.isFinite(line.time)) {
@@ -502,23 +632,29 @@ function placeLines(instant) {
   if (lyricState.status === 'plain') {
     const room = Math.max(0, list.offsetHeight - el.clientHeight + 80);
     lyricState.manualShift = Math.max(-room, Math.min(0, lyricState.manualShift));
-    list.style.transition = instant ? 'none' : '';
-    list.style.transform = `translateY(${Math.round(40 + lyricState.manualShift)}px)`;
+    list.classList.toggle('instant', Boolean(instant));
+    list.style.setProperty('--shift', `${Math.round(40 + lyricState.manualShift)}px`);
     return;
   }
   const row = list.children[Math.max(0, current)];
-  const centre = el.clientHeight * 0.42;
+  // Centre within the part of the lyrics box that is on screen: the box can be
+  // taller than the window (seen signed in), which put the sung line off the bottom.
+  const box = el.getBoundingClientRect();
+  const top = Math.max(box.top, 0);
+  const visible = Math.max(120, Math.min(box.bottom, innerHeight - 90) - top);
+  const centre = top - box.top + visible * 0.42;
   const target = row ? row.offsetTop + row.offsetHeight / 2 : 0;
   const follow = Date.now() > lyricState.manualUntil;
   if (follow) lyricState.manualShift = 0;
-  list.style.transition = instant ? 'none' : '';
-  list.style.transform = `translateY(${Math.round(centre - target + lyricState.manualShift)}px)`;
+  list.classList.toggle('instant', Boolean(instant));
+  // Each line moves itself, a little after the one before it (see the stylesheet).
+  list.style.setProperty('--shift', `${Math.round(centre - target + lyricState.manualShift)}px`);
 }
 
 function tickLyrics() {
   lyricState.frame = 0;
   const tab = lyricsTab();
-  const media = document.querySelector('video');
+  const media = playerVideo();
   if (!tab || !media || document.hidden || lyricState.status !== 'ready' || !lyricState.el || !lyricState.el.isConnected) return;
   // A touch early, so the line lights up as it starts being sung.
   const index = lineAt(media.currentTime + 0.25);
@@ -527,6 +663,8 @@ function tickLyrics() {
     for (let i = 0; i < rows.length; i++) {
       rows[i].classList.toggle('now', i === index);
       rows[i].classList.toggle('past', i < index);
+      // Distance from the current line: further lines fade more and move a beat later.
+      rows[i].style.setProperty('--d', String(Math.min(Math.abs(i - index), 6)));
     }
     lyricState.current = index;
     placeLines(false);
@@ -543,12 +681,17 @@ async function loadLyrics(track) {
   lyricState.status = 'loading';
   lyricState.lines = [];
   let result = null;
-  try {
-    result = await ipcRenderer.invoke('lyrics:get', track);
-  } catch {
-    result = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      result = await ipcRenderer.invoke('lyrics:get', track);
+    } catch {
+      result = { error: 'no answer' };
+    }
+    if (key !== lyricState.key) return; // the song changed while waiting
+    if (!result || !result.error) break;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
   }
-  if (key !== lyricState.key) return; // the song changed while waiting
+  if (key !== lyricState.key) return;
   if (result && Array.isArray(result.synced) && result.synced.length > 2) {
     lyricState.lines = result.synced;
     lyricState.status = 'ready';
@@ -557,30 +700,74 @@ async function loadLyrics(track) {
   } else if (result && result.plain && result.plain.trim()) {
     lyricState.lines = plainLines(result.plain);
     lyricState.status = 'plain';
-    lyricState.source = 'Lyrics from LRCLIB';
+    lyricState.source = 'Lyrics from LRCLIB (not timed for this song)';
     if (lyricState.list) fillLines();
   } else {
     lyricState.status = result && result.error ? 'error' : 'none';
+    // LRCLIB could not be reached: try this song again a little later.
+    if (lyricState.status === 'error') {
+      setTimeout(() => {
+        if (lyricState.key === key && lyricState.status === 'error') lyricState.key = '';
+      }, 15000);
+    }
   }
 }
 
+// The Lyrics tab with nothing to show (no lyrics anywhere for this song) hands
+// over to Up next after a short wait, so YouTube Music's own lyrics can still arrive.
+let emptySince = 0;
+function leaveEmptyLyrics(tab, show) {
+  const settled = lyricState.status === 'none' || lyricState.status === 'error';
+  if (!tab || show || !settled) {
+    emptySince = 0;
+    return;
+  }
+  if (!emptySince) emptySince = Date.now();
+  if (Date.now() - emptySince < 2500) return;
+  emptySince = 0;
+  const upNext = document.querySelector('ytmusic-player-page tp-yt-paper-tab');
+  if (upNext) upNext.click();
+}
+
+// Lyrics are looked up once the song's title and length have both settled
+// (right after a change one can still belong to the previous song).
+const seen = { key: '', at: 0 };
 function syncLyrics() {
   const track = currentTrack();
-  if (track) loadLyrics(track);
+  if (track) {
+    const key = `${track.title}\n${track.artist}\n${Math.round(track.duration)}`;
+    if (key !== seen.key) {
+      seen.key = key;
+      seen.at = Date.now();
+      // Never run the previous song's lyrics against this one.
+      if (key !== lyricState.key && (lyricState.status === 'ready' || lyricState.status === 'plain')) {
+        lyricState.status = 'loading';
+        lyricState.lines = [];
+        lyricState.key = ''; // looked up afresh even if it flips back to the same song
+      }
+    } else if (Date.now() - seen.at >= 700) {
+      loadLyrics(track);
+    }
+  }
 
   const tab = lyricsTab();
-  if (tab && lyricState.status === 'none') {
+  if (tab && (lyricState.status === 'none' || lyricState.status === 'error')) {
     const site = tab.querySelector('ytmusic-description-shelf-renderer .description');
     const words = site && site.textContent.trim();
     if (words) {
       lyricState.lines = plainLines(words);
       lyricState.status = 'plain';
-      lyricState.source = 'Lyrics from YouTube Music';
+      lyricState.source = 'Lyrics from YouTube Music (not timed)';
       if (lyricState.list) fillLines();
     }
   }
   const show = Boolean(tab && (lyricState.status === 'ready' || lyricState.status === 'plain'));
-  if (tab) tab.toggleAttribute('ytmd-synced', show);
+  // YouTube Music reuses one tab panel for every tab, so the mark must come off
+  // when another tab (Up next) takes it over, or that tab's content stays hidden.
+  for (const panel of document.querySelectorAll('ytmusic-tab-renderer')) {
+    panel.toggleAttribute('ytmd-synced', show && panel === tab);
+  }
+  leaveEmptyLyrics(tab, show);
   const page = document.querySelector('ytmusic-player-page');
   if (page) page.toggleAttribute('ytmd-lyrics-open', show);
   if (!show) {
@@ -634,6 +821,15 @@ function start() {
   }, 2000);
   scheduleSync();
 
+  // Move the CD case the moment the space changes (window resized, Colors panel).
+  window.addEventListener('resize', () => {
+    try {
+      if (spin.el && !spin.el.hidden) syncCase();
+    } catch {
+      /* ignore */
+    }
+  });
+
   // In glass mode the page scrolls inside the main panel; a newly opened page
   // starts at its top, as it does when the whole window scrolls.
   window.addEventListener('yt-navigate-finish', () => {
@@ -641,10 +837,42 @@ function start() {
     if (panel && panel.scrollTop) panel.scrollTop = 0;
   });
 
+  // Switching tab, song/video or opening the player: update the CD, the switch
+  // and the lyrics on the next frame instead of the next half-second check, and
+  // let the case follow the panels while they glide to their new size.
+  let quick = 0;
+  const quickSync = () => {
+    quick = 0;
+    try {
+      syncPageCd();
+      syncLyrics();
+      if (options.case3d || document.documentElement.hasAttribute('ytmd-page-cd') || (spin.el && !spin.el.hidden)) syncCase();
+      spin.followUntil = performance.now() + 700;
+    } catch {
+      /* the page is mid-update; the regular checks retry */
+    }
+  };
+  new MutationObserver((changes) => {
+    for (const change of changes) {
+      // The tab panel is reused for every tab: replay its fade-in when it changes.
+      if (change.attributeName === 'page-type' && change.target.localName === 'ytmusic-tab-renderer') {
+        change.target.classList.remove('ytmd-tab-in');
+        void change.target.offsetWidth;
+        change.target.classList.add('ytmd-tab-in');
+      }
+    }
+    if (!quick) quick = requestAnimationFrame(quickSync);
+  }).observe(document.documentElement, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['page-type', 'playback-mode', 'player-ui-state'],
+  });
+
   // Synced lyrics: checked twice a second (cheap), animated only while the Lyrics tab is open.
   setInterval(() => {
     if (document.hidden) return;
     try {
+      syncPageCd();
       syncLyrics();
     } catch {
       /* ignore */
@@ -666,7 +894,8 @@ function start() {
   }, 1000);
   setInterval(() => {
     // Nothing to do unless the 3D case is switched on (or still showing).
-    if (document.hidden || (!options.case3d && !(spin.el && !spin.el.hidden))) {
+    const pageCase = document.documentElement.hasAttribute('ytmd-page-cd');
+    if (document.hidden || (!options.case3d && !pageCase && !(spin.el && !spin.el.hidden))) {
       if (!options.case3d) document.documentElement.toggleAttribute('ytmd-ad', advertShowing() || videoAreaShown());
       return;
     }

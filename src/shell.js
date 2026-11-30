@@ -56,6 +56,11 @@ function render(theme) {
   document.documentElement.classList.toggle('glass', Boolean(theme.glass));
   $('toggle-glass').checked = Boolean(theme.glass);
   $('toggle-case3d').checked = Boolean(theme.case3d);
+  for (const button of document.querySelectorAll('.cd-style')) {
+    const on = button.dataset.id === theme.cdStyle;
+    button.classList.toggle('active', on);
+    button.setAttribute('aria-checked', String(on));
+  }
   const root = document.documentElement.style;
   const p = theme.palette;
   root.setProperty('--app-accent', p.accent);
@@ -123,10 +128,29 @@ $('btn-reset').addEventListener('click', () => api.resetColors());
 $('toggle-glass').addEventListener('change', (event) => api.setGlass(event.target.checked));
 $('toggle-case3d').addEventListener('change', (event) => api.setCase3d(event.target.checked));
 
+function buildCdStyles(styles) {
+  const host = $('cd-styles');
+  host.textContent = '';
+  for (const style of styles) {
+    const button = document.createElement('button');
+    button.className = `cd-style cd-${style.id}`;
+    button.dataset.id = style.id;
+    button.title = style.name;
+    button.setAttribute('role', 'radio');
+    const dot = document.createElement('i');
+    const label = document.createElement('span');
+    label.textContent = style.name;
+    button.append(dot, label);
+    button.addEventListener('click', () => api.setCdStyle(style.id));
+    host.append(button);
+  }
+}
+
 api.onTheme(render);
 
 api.getSettings().then((settings) => {
   presets = settings.presets;
   buildPresets();
+  buildCdStyles(settings.cdStyles || []);
   render(settings);
 });

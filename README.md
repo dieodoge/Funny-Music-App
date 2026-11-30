@@ -48,15 +48,22 @@ In the colors panel, under **Style**:
   behind the app and the panels become tinted glass. Switches instantly.
 - **3D album case**: the small album picture at the bottom right (shown while
   you browse during a song) becomes a CD case. It turns by itself while music
-  plays; drag it to turn or tilt it; click it to open the full player.
+  plays (slowly while paused); drag it to turn or tilt it; click it to open the
+  full player.
+- **CD color**: Smoke, Clear, Accent, Pearl, Midnight or Holo, for both 3D cases.
 
 Always on:
 
-- **Synced lyrics**: open the Lyrics tab on the now-playing page. When timed
-  lyrics exist on LRCLIB (https://lrclib.net), the line being sung lights up in
-  your accent colour and the view follows the song; click a line to jump there,
-  scroll to look around. Only the song title, artist, album and length are sent
-  to LRCLIB. Songs it does not have keep YouTube Music's normal lyrics.
+- **3D CD on the now-playing page**: for songs, the album cover is replaced by
+  a large spinning 3D CD case you can drag. The **CD / Cover** switch on its
+  corner (it fades away until you move the mouse over the CD) flips back to the
+  plain cover; the choice is remembered.
+- **Lyrics**: open the Lyrics tab on the now-playing page. With timed lyrics
+  from LRCLIB (https://lrclib.net) the line being sung lights up in your accent
+  colour and the lines glide along with the song; click a line to jump there,
+  scroll to look around. Songs without timing show the same large text, from
+  LRCLIB or YouTube Music. Only the song title, artist, album and length are sent
+  to LRCLIB.
 - **Spinning album disc**: with the 3D case off, the small album picture is a
   round disc that spins while music plays and stops when paused.
 - **Adverts stay rectangular**: during an advert the small picture is a plain
@@ -84,6 +91,12 @@ Node.js is bundled in `.tools\node` (not installed system-wide). From this folde
 .tools\node\npm.cmd start        run from source
 .tools\node\npm.cmd test         launch the app and click through every control
 .tools\node\npm.cmd run build    rebuild dist\win-unpacked
+
+.tools\node\node.exe test\features.js     disc, CD case, glass, adverts, sign-in page
+.tools\node\node.exe test\page-cd.js      3D CD on the now-playing page
+.tools\node\node.exe test\case-stays.js   CD case stays through page changes
+.tools\node\node.exe test\lyrics.js       lyrics
+.tools\node\node.exe test\signin.js       every sign-in button
 ```
 
 Code layout: `src/main.js` (window, settings, saving), `src/shell.*` (top bar and

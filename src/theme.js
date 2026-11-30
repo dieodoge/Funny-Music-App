@@ -16,6 +16,16 @@ const PRESETS = [
   { id: 'peacock-honeydew', name: 'Peacock & Honeydew', accent: '#d8f5c6', background: '#0e4a57', text: '#f0fbf4' },
 ];
 
+// Looks for the CD (the 3D case and the disc on the now-playing page).
+const CD_STYLES = [
+  { id: 'smoke', name: 'Smoke' },
+  { id: 'clear', name: 'Clear' },
+  { id: 'accent', name: 'Accent' },
+  { id: 'pearl', name: 'Pearl' },
+  { id: 'midnight', name: 'Midnight' },
+  { id: 'holo', name: 'Holo' },
+];
+
 const DEFAULT_COLORS = {
   accent: PRESETS[0].accent,
   background: PRESETS[0].background,
@@ -83,7 +93,6 @@ function palette(input) {
 // CSS custom properties shared by the shell and the YouTube Music page.
 // With `glass` on, the window uses Windows' frosted-glass backdrop: the desktop
 // shows through, blurred, and the panels become tinted, glossy sheets on top.
-// `case3d` only tells the page which style of mini album art to use.
 function variablesCss(input, options = {}) {
   const p = palette(input);
   const glass = Boolean(options.glass);
@@ -96,7 +105,6 @@ function variablesCss(input, options = {}) {
   --app-border:${glass ? `color-mix(in srgb, ${p.text} 16%, transparent)` : p.border};
   --app-muted:${p.muted};--app-on-accent:${p.onAccent};--app-accent-soft:${p.accentSoft};
   --app-solid:${p.surface};
-  --app-glass:${glass ? 1 : 0};--app-case3d:${options.case3d ? 1 : 0};
   color-scheme:${p.dark ? 'dark' : 'light'};
 }`;
   if (!glass) return vars;
@@ -137,15 +145,28 @@ ytmusic-app-layout > #content{
   top:64px !important;bottom:calc(var(--ytmd-bottom, var(--app-bar-h)) + var(--app-gap)) !important;
   overflow-x:hidden !important;overflow-y:auto !important;overscroll-behavior:contain;
   margin:0 !important;
+  /* Cut to the panel's own rounded shape, just inside its border, and let the
+     cards fade out over the last few pixels instead of touching the line. */
+  --ytmd-panel-left:240px;
+  clip-path:inset(2px 2px 2px calc(var(--ytmd-panel-left) + 2px) round 11px);
+  -webkit-mask-image:linear-gradient(transparent, #000 18px, #000 calc(100% - 34px), transparent calc(100% - 4px));
+  mask-image:linear-gradient(transparent, #000 18px, #000 calc(100% - 34px), transparent calc(100% - 4px));
 }
 /* The page normally leaves room for the top bar itself; inside the panel it is not needed. */
 ytmusic-app-layout > #content > *{margin-top:-64px !important;}
 ytmusic-app:has(ytmusic-app-layout[player-ui-state='INACTIVE']){--ytmd-bottom:0px;}
+ytmusic-app:has(#guide:not([opened])) ytmusic-app-layout > #content{--ytmd-panel-left:72px !important;}
 #nav-bar-background,#player-bar-background{background:${frost} !important;}
+/* Tab bars that stick while scrolling (Library, Explore...): flush with the
+   panel's top instead of a bar's height below it, and frosted, not black. */
+ytmusic-tabs{top:0 !important;}
+html ytmusic-tabs.stuck,html ytmusic-search-page.stuck ytmusic-header-renderer,html ytmusic-item-section-renderer.stuck #header{
+  background:${frost} !important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+}
 ytmusic-player-bar{background:transparent !important;}
 ytmusic-player-page{background:transparent !important;}
 /* The now-playing page sits on top of the browse page; hide what is under it. */
 ytmusic-app-layout[player-page-open] > #content{visibility:hidden !important;}`;
 }
 
-module.exports = { PRESETS, DEFAULT_COLORS, sanitize, palette, variablesCss, isHex };
+module.exports = { CD_STYLES, PRESETS, DEFAULT_COLORS, sanitize, palette, variablesCss, isHex };
