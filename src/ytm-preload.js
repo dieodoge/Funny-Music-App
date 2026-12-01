@@ -509,6 +509,8 @@ const lyricState = {
   frame: 0,
   manualUntil: 0,
   manualShift: 0,
+  pos: 0, // untimed lyrics: the estimated line, with a fraction
+  flowAt: 0, // untimed lyrics: when that estimate was last updated
 };
 
 // The music player's own video element (the page can hold other, unrelated ones).
@@ -591,7 +593,11 @@ function fillLines() {
   });
   lyricState.current = -2;
   lyricState.manualShift = 0;
+  lyricState.pos = 0;
+  lyricState.flowAt = 0;
+  if (lyricState.status === 'plain') shareLines(lyricState.lines);
   if (lyricState.el) {
+    lyricState.el.classList.remove('waiting');
     lyricState.el.classList.toggle('plain', lyricState.status === 'plain');
     lyricState.el.querySelector('.credit').textContent = lyricState.source;
     // Replay the entrance animation for the new song.
@@ -607,6 +613,43 @@ function plainLines(textBlock) {
     .split(/\r?\n/)
     .map((line) => ({ time: NaN, text: line.trim() }))
     .filter((line, i, all) => line.text || (i > 0 && all[i - 1].text)); // collapse blank runs to one gap
+}
+
+// Untimed lyrics still move along with the song: each line gets a share of the
+// sung part of the track (longer lines a bigger share). It is only an estimate,
+// so the view glides and brightens the lines around it rather than lighting one up.
+function shareLines(lines) {
+  const weight = (line) => (line.text ? 1 + line.text.length / 28 : 0.8);
+  const total = lines.reduce((sum, line) => sum + weight(line), 0) || 1;
+  let sum = 0;
+  for (const line of lines) {
+    line.share = sum / total;
+    sum += weight(line);
+  }
+}
+
+// Where the singing roughly is, as a line number with a fraction (2.5 = halfway
+// from line 2 to line 3). A short intro and outro are left out.
+function flowPosition(time, duration) {
+  const lines = lyricState.lines;
+  if (!lines.length) return 0;
+  const intro = Math.min(15, duration * 0.07);
+  const outro = Math.min(20, duration * 0.08);
+  const done = Math.max(0, Math.min(1, (time - intro) / Math.max(1, duration - intro - outro)));
+  let lo = 0;
+  let hi = lines.length - 1;
+  let at = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (lines[mid].share <= done) {
+      at = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  const next = at + 1 < lines.length ? lines[at + 1].share : 1;
+  return at + (next > lines[at].share ? (done - lines[at].share) / (next - lines[at].share) : 0);
 }
 
 function lineAt(time) {
@@ -626,36 +669,64 @@ function lineAt(time) {
   return found;
 }
 
+// The middle of a row, measured from the top of the list.
+const rowMiddle = (row) => row.offsetTop + row.offsetHeight / 2;
+
 function placeLines(instant) {
   const { el, list, current } = lyricState;
   if (!el || !list) return;
-  if (lyricState.status === 'plain') {
-    const room = Math.max(0, list.offsetHeight - el.clientHeight + 80);
-    lyricState.manualShift = Math.max(-room, Math.min(0, lyricState.manualShift));
-    list.classList.toggle('instant', Boolean(instant));
-    list.style.setProperty('--shift', `${Math.round(40 + lyricState.manualShift)}px`);
-    return;
-  }
-  const row = list.children[Math.max(0, current)];
   // Centre within the part of the lyrics box that is on screen: the box can be
   // taller than the window (seen signed in), which put the sung line off the bottom.
   const box = el.getBoundingClientRect();
   const top = Math.max(box.top, 0);
   const visible = Math.max(120, Math.min(box.bottom, innerHeight - 90) - top);
   const centre = top - box.top + visible * 0.42;
-  const target = row ? row.offsetTop + row.offsetHeight / 2 : 0;
-  const follow = Date.now() > lyricState.manualUntil;
-  if (follow) lyricState.manualShift = 0;
+  let target;
+  if (lyricState.status === 'plain') {
+    // Untimed: the estimated spot, between two rows.
+    const at = Math.floor(lyricState.pos);
+    const a = list.children[at];
+    const b = list.children[at + 1];
+    target = a ? rowMiddle(a) + (b ? (rowMiddle(b) - rowMiddle(a)) * (lyricState.pos - at) : 0) : 0;
+  } else {
+    const row = list.children[Math.max(0, current)];
+    target = row ? rowMiddle(row) : 0;
+  }
+  if (Date.now() > lyricState.manualUntil) lyricState.manualShift = 0;
+  // Looking around by hand stops at the first and last lines.
+  const lowest = centre - list.offsetHeight + 40;
+  const shift = Math.max(Math.min(lowest, centre), Math.min(centre, centre - target + lyricState.manualShift));
+  lyricState.manualShift = shift - (centre - target);
   list.classList.toggle('instant', Boolean(instant));
   // Each line moves itself, a little after the one before it (see the stylesheet).
-  list.style.setProperty('--shift', `${Math.round(centre - target + lyricState.manualShift)}px`);
+  list.style.setProperty('--shift', `${Math.round(shift)}px`);
 }
 
 function tickLyrics() {
   lyricState.frame = 0;
   const tab = lyricsTab();
   const media = playerVideo();
-  if (!tab || !media || document.hidden || lyricState.status !== 'ready' || !lyricState.el || !lyricState.el.isConnected) return;
+  const words = lyricState.status === 'ready' || lyricState.status === 'plain';
+  if (!tab || !media || document.hidden || !words || !lyricState.el || !lyricState.el.isConnected) return;
+  if (lyricState.status === 'plain') {
+    // Untimed: a few times a second is plenty, the stylesheet glides in between.
+    const now = performance.now();
+    if (now - lyricState.flowAt >= 400 && Number.isFinite(media.duration) && media.duration > 0) {
+      lyricState.flowAt = now;
+      lyricState.pos = flowPosition(media.currentTime, media.duration);
+      const rows = lyricState.list.children;
+      for (let i = 0; i < rows.length; i++) {
+        const d = String(Math.min(6, Math.round(Math.abs(i - lyricState.pos) * 2) / 2));
+        if (rows[i].dataset.d !== d) {
+          rows[i].dataset.d = d;
+          rows[i].style.setProperty('--d', d);
+        }
+      }
+      placeLines(false);
+    }
+    lyricState.frame = requestAnimationFrame(tickLyrics);
+    return;
+  }
   // A touch early, so the line lights up as it starts being sung.
   const index = lineAt(media.currentTime + 0.25);
   if (index !== lyricState.current) {
@@ -700,7 +771,7 @@ async function loadLyrics(track) {
   } else if (result && result.plain && result.plain.trim()) {
     lyricState.lines = plainLines(result.plain);
     lyricState.status = 'plain';
-    lyricState.source = 'Lyrics from LRCLIB (not timed for this song)';
+    lyricState.source = 'Lyrics from LRCLIB · not timed, so they scroll along roughly';
     if (lyricState.list) fillLines();
   } else {
     lyricState.status = result && result.error ? 'error' : 'none';
@@ -713,21 +784,8 @@ async function loadLyrics(track) {
   }
 }
 
-// The Lyrics tab with nothing to show (no lyrics anywhere for this song) hands
-// over to Up next after a short wait, so YouTube Music's own lyrics can still arrive.
-let emptySince = 0;
-function leaveEmptyLyrics(tab, show) {
-  const settled = lyricState.status === 'none' || lyricState.status === 'error';
-  if (!tab || show || !settled) {
-    emptySince = 0;
-    return;
-  }
-  if (!emptySince) emptySince = Date.now();
-  if (Date.now() - emptySince < 2500) return;
-  emptySince = 0;
-  const upNext = document.querySelector('ytmusic-player-page tp-yt-paper-tab');
-  if (upNext) upNext.click();
-}
+let emptySince = 0; // the Lyrics tab has had nothing to show since then
+let waitingSince = 0; // the lyrics view has been waiting for words since then
 
 // Lyrics are looked up once the song's title and length have both settled
 // (right after a change one can still belong to the previous song).
@@ -757,19 +815,47 @@ function syncLyrics() {
     if (words) {
       lyricState.lines = plainLines(words);
       lyricState.status = 'plain';
-      lyricState.source = 'Lyrics from YouTube Music (not timed)';
+      lyricState.source = 'Lyrics from YouTube Music · not timed, so they scroll along roughly';
       if (lyricState.list) fillLines();
     }
   }
-  const show = Boolean(tab && (lyricState.status === 'ready' || lyricState.status === 'plain'));
+  const words = lyricState.status === 'ready' || lyricState.status === 'plain';
+  const advert = advertShowing();
+
+  // No lyrics anywhere for this song: a moment for YouTube Music's own lyrics
+  // to arrive, then hand over to Up next.
+  if (tab && !words && (lyricState.status === 'none' || lyricState.status === 'error')) {
+    if (!emptySince) emptySince = Date.now();
+    if (Date.now() - emptySince >= 2500) {
+      emptySince = 0;
+      const upNext = document.querySelector('ytmusic-player-page tp-yt-paper-tab');
+      if (upNext) upNext.click();
+    }
+  } else {
+    emptySince = 0;
+  }
+
+  // Between songs (the new one being looked up, or an advert) the lyrics view
+  // stays, dimmed with a soft pause, instead of dropping to YouTube Music's own
+  // small lyrics and back, which also made the panels and the CD jump about.
+  // A lookup that hangs steps aside after a while.
+  if (tab && !words) {
+    if (!waitingSince) waitingSince = Date.now();
+  } else {
+    waitingSince = 0;
+  }
+  const waiting = Boolean(tab) && (advert || (!words && Date.now() - waitingSince < 20000));
+  const show = Boolean(tab) && (words || waiting);
   // YouTube Music reuses one tab panel for every tab, so the mark must come off
   // when another tab (Up next) takes it over, or that tab's content stays hidden.
   for (const panel of document.querySelectorAll('ytmusic-tab-renderer')) {
     panel.toggleAttribute('ytmd-synced', show && panel === tab);
   }
-  leaveEmptyLyrics(tab, show);
   const page = document.querySelector('ytmusic-player-page');
-  if (page) page.toggleAttribute('ytmd-lyrics-open', show);
+  if (page && page.hasAttribute('ytmd-lyrics-open') !== show) {
+    page.toggleAttribute('ytmd-lyrics-open', show);
+    spin.followUntil = performance.now() + 700; // the CD keeps up while the panels glide
+  }
   if (!show) {
     if (lyricState.el && lyricState.el.isConnected) lyricState.el.remove();
     return;
@@ -782,11 +868,16 @@ function syncLyrics() {
     tab.prepend(host);
     fillLines();
     placeLines(true);
-  } else if (lyricState.list.children.length !== lyricState.lines.length) {
+  } else if (!waiting && lyricState.list.children.length !== lyricState.lines.length) {
     fillLines();
     placeLines(true);
   }
-  if (lyricState.status === 'ready' && !lyricState.frame) lyricState.frame = requestAnimationFrame(tickLyrics);
+  // While waiting the old lines fade out where they are (see the stylesheet).
+  host.classList.toggle('waiting', waiting);
+  const credit = host.querySelector('.credit');
+  const note = waiting ? (advert ? '' : 'Looking for lyrics…') : lyricState.source;
+  if (credit.textContent !== note) credit.textContent = note;
+  if (words && !lyricState.frame) lyricState.frame = requestAnimationFrame(tickLyrics);
 }
 
 function start() {

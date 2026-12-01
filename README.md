@@ -62,8 +62,10 @@ Always on:
   from LRCLIB (https://lrclib.net) the line being sung lights up in your accent
   colour and the lines glide along with the song; click a line to jump there,
   scroll to look around. Songs without timing show the same large text, from
-  LRCLIB or YouTube Music. Only the song title, artist, album and length are sent
-  to LRCLIB.
+  LRCLIB or YouTube Music, scrolling along with the song at an estimated pace.
+  Between songs the view stays put while the next lyrics load, and a song with
+  no lyrics at all switches the tab to Up next. Only the song title, artist,
+  album and length are sent to LRCLIB.
 - **Spinning album disc**: with the 3D case off, the small album picture is a
   round disc that spins while music plays and stops when paused.
 - **Adverts stay rectangular**: during an advert the small picture is a plain
@@ -96,6 +98,7 @@ Node.js is bundled in `.tools\node` (not installed system-wide). From this folde
 .tools\node\node.exe test\page-cd.js      3D CD on the now-playing page
 .tools\node\node.exe test\case-stays.js   CD case stays through page changes
 .tools\node\node.exe test\lyrics.js       lyrics
+.tools\node\node.exe test\lyrics-lookup.js  lyrics name matching (no app needed)
 .tools\node\node.exe test\signin.js       every sign-in button
 ```
 
