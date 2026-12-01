@@ -26,6 +26,16 @@ const CD_STYLES = [
   { id: 'holo', name: 'Holo' },
 ];
 
+// How the CD moves by itself (the 3D case and the CD on the now-playing page).
+const CD_MOTIONS = [
+  { id: 'spin', name: 'Spin', note: 'Turns round and round' },
+  { id: 'sway', name: 'Sway', note: 'Rocks gently from side to side' },
+  { id: 'float', name: 'Float', note: 'Hovers up and down, showing its cover' },
+  { id: 'flip', name: 'Flip', note: 'Shows the cover, then flips to the back now and then' },
+  { id: 'tumble', name: 'Tumble', note: 'Turns and tilts as if floating in space' },
+  { id: 'still', name: 'Still', note: 'Stays where you leave it after dragging' },
+];
+
 const DEFAULT_COLORS = {
   accent: PRESETS[0].accent,
   background: PRESETS[0].background,
@@ -169,4 +179,4 @@ ytmusic-player-page{background:transparent !important;}
 ytmusic-app-layout[player-page-open] > #content{visibility:hidden !important;}`;
 }
 
-module.exports = { CD_STYLES, PRESETS, DEFAULT_COLORS, sanitize, palette, variablesCss, isHex };
+module.exports = { CD_STYLES, CD_MOTIONS, PRESETS, DEFAULT_COLORS, sanitize, palette, variablesCss, isHex };

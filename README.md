@@ -50,6 +50,8 @@ In the colors panel, under **Style**:
   you browse during a song) becomes a CD case. It turns by itself while music
   plays (slowly while paused); drag it to turn or tilt it; click it to open the
   full player.
+- **CD animation**: how the CD moves by itself, from a dropdown: Spin, Sway,
+  Float, Flip, Tumble or Still. You can still drag it to turn it in every one.
 - **CD color**: Smoke, Clear, Accent, Pearl, Midnight or Holo, for both 3D cases.
 
 Always on:

@@ -814,6 +814,9 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
   border-radius: 50%;
   background: radial-gradient(rgba(0, 0, 0, 0.5), transparent 70%);
   pointer-events: none;
+  /* Smaller and fainter while the case floats up (the Float animation). */
+  transform: scale(calc(1 - var(--lift, 0) / 45));
+  opacity: calc(1 - var(--lift, 0) / 30);
 }
 
 /* ---------- keeping the player bar tidy at every window width ---------- */

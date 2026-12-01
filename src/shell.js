@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const KEYS = ['accent', 'background', 'text'];
 let presets = [];
 let colors = {};
+let motions = []; // the CD animations, with their descriptions
 
 // ---------- window buttons ----------
 
@@ -56,6 +57,11 @@ function render(theme) {
   document.documentElement.classList.toggle('glass', Boolean(theme.glass));
   $('toggle-glass').checked = Boolean(theme.glass);
   $('toggle-case3d').checked = Boolean(theme.case3d);
+  const motion = motions.find((m) => m.id === theme.cdMotion);
+  if (motion) {
+    $('cd-motion').value = motion.id;
+    $('cd-motion-note').textContent = motion.note;
+  }
   for (const button of document.querySelectorAll('.cd-style')) {
     const on = button.dataset.id === theme.cdStyle;
     button.classList.toggle('active', on);
@@ -128,6 +134,15 @@ $('btn-reset').addEventListener('click', () => api.resetColors());
 $('toggle-glass').addEventListener('change', (event) => api.setGlass(event.target.checked));
 $('toggle-case3d').addEventListener('change', (event) => api.setCase3d(event.target.checked));
 
+// The CD animation dropdown (Spin, Sway, Float...).
+function buildCdMotions(list) {
+  motions = list;
+  const select = $('cd-motion');
+  select.textContent = '';
+  for (const motion of list) select.append(new Option(motion.name, motion.id));
+}
+$('cd-motion').addEventListener('change', (event) => api.setCdMotion(event.target.value));
+
 function buildCdStyles(styles) {
   const host = $('cd-styles');
   host.textContent = '';
@@ -152,5 +167,6 @@ api.getSettings().then((settings) => {
   presets = settings.presets;
   buildPresets();
   buildCdStyles(settings.cdStyles || []);
+  buildCdMotions(settings.cdMotions || []);
   render(settings);
 });

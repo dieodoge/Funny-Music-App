@@ -186,7 +186,7 @@ function advertShowing() {
 // ---------- 3D CD case (optional, replaces the flat spinning disc) ----------
 
 const CASE_SPIN = 26; // degrees per second while music plays
-const spin = { el: null, box: null, y: -28, x: 10, speed: CASE_SPIN, dragging: false, moved: 0, last: 0, frame: 0 };
+const spin = { el: null, box: null, y: -28, x: 10, speed: CASE_SPIN, dragging: false, moved: 0, last: 0, frame: 0, clock: 0, lift: 0, roll: 0, restY: -24, restX: 10 };
 
 function el(tag, className) {
   const node = document.createElement(tag);
@@ -234,6 +234,9 @@ function buildCase() {
   const release = () => {
     if (!spin.dragging) return;
     spin.dragging = false;
+    // Still: it stays the way it was turned.
+    spin.restY = spin.y;
+    spin.restX = spin.x;
     host.classList.remove('dragging');
     if (spin.moved < 5 && !host.classList.contains('on-page')) {
       // A plain click (no drag) opens the full player, like the normal mini picture.
@@ -250,21 +253,59 @@ function buildCase() {
   return host;
 }
 
+// The CD animation setting. Spin is the original free turn (a flick keeps it
+// turning); the others say where the case should be at a moment of the
+// animation's own clock (angles in degrees, lift in pixels, roll in degrees)
+// and the case eases there, so switching style, letting go after a drag or
+// pausing all blend smoothly.
+const CASE_MOTIONS = {
+  sway: (t) => ({ y: 34 * Math.sin(t * 0.9), x: 10 + 4 * Math.sin(t * 0.6) }),
+  float: (t) => ({ y: -16 + 12 * Math.sin(t * 0.45), x: 8 + 7 * Math.sin(t * 0.7), lift: 9 * Math.sin(t * 1.3), roll: 3 * Math.sin(t * 0.55) }),
+  flip: (t) => {
+    // Hold the cover (or the back) for a few seconds, then turn over.
+    const cycle = 7;
+    const n = Math.floor(t / cycle);
+    const f = Math.min(1, Math.max(0, (t - n * cycle - (cycle - 1.4)) / 1.4));
+    return { y: -20 + 180 * (n + f * f * (3 - 2 * f)), x: 10 };
+  },
+  tumble: (t) => ({ y: t * 22, x: 10 + 24 * Math.sin(t * 0.5), roll: 8 * Math.sin(t * 0.37) }),
+  // Where it was left after a drag (a gentle three-quarter view to begin with).
+  still: () => ({ y: spin.restY, x: spin.restX }),
+};
+
 function turnCase(now) {
   spin.frame = 0;
   if (!spin.el || spin.el.hidden) return;
   const dt = Math.min(0.1, (now - (spin.last || now)) / 1000);
   spin.last = now;
-  if (!spin.dragging) {
-    const playing = document.documentElement.hasAttribute('ytmd-playing');
-    // Full speed while music plays; a slow idle turn while paused.
+  const playing = document.documentElement.hasAttribute('ytmd-playing');
+  // Full pace while music plays; a slow idle movement while paused.
+  spin.clock += dt * (playing ? 1 : 0.25);
+  const motion = CASE_MOTIONS[options.cdMotion];
+  if (spin.dragging) {
+    /* the pointer handlers turn it */
+  } else if (!motion) {
     const target = playing ? CASE_SPIN : CASE_SPIN * 0.25;
     // Ease from a flick (or a stop) back to the steady turning speed.
     spin.speed += (target - spin.speed) * Math.min(1, dt * 2.2);
     spin.y += spin.speed * dt;
     spin.x += (10 - spin.x) * Math.min(1, dt * 1.5);
+    spin.lift += (0 - spin.lift) * Math.min(1, dt * 3);
+    spin.roll += (0 - spin.roll) * Math.min(1, dt * 3);
+  } else {
+    const aim = motion(spin.clock);
+    // A whole turn more or less looks the same: head for the nearest one.
+    const y = aim.y + Math.round((spin.y - aim.y) / 360) * 360;
+    const k = Math.min(1, dt * 4);
+    spin.y += (y - spin.y) * k;
+    spin.x += (aim.x - spin.x) * k;
+    spin.lift += ((aim.lift || 0) - spin.lift) * k;
+    spin.roll += ((aim.roll || 0) - spin.roll) * k;
   }
-  spin.box.style.transform = `rotateX(${spin.x.toFixed(2)}deg) rotateY(${spin.y.toFixed(2)}deg)`;
+  spin.box.style.transform = `translateY(${(-spin.lift).toFixed(2)}px) rotateX(${spin.x.toFixed(2)}deg) rotateY(${spin.y.toFixed(2)}deg) rotateZ(${spin.roll.toFixed(2)}deg)`;
+  // The shadow shrinks and fades a little as the case rises.
+  const lift = spin.lift.toFixed(1);
+  if (spin.el.style.getPropertyValue('--lift') !== lift) spin.el.style.setProperty('--lift', lift);
   spin.frame = requestAnimationFrame(turnCase);
   // Briefly after a layout change the panels are still gliding: keep up with them.
   if (now < (spin.followUntil || 0)) {
@@ -282,8 +323,8 @@ function videoAreaShown() {
   return Boolean(area && area.getClientRects().length);
 }
 
-// Settings sent by the app (see main.js): currently only the 3D case switch.
-const options = { case3d: false, cdStyle: 'smoke', pageCd: true };
+// Settings sent by the app (see main.js): the 3D case, CD colour and animation, CD / Cover.
+const options = { case3d: false, cdStyle: 'smoke', cdMotion: 'spin', pageCd: true };
 ipcRenderer.on('ytmd-options', (_event, next) => {
   Object.assign(options, next || {});
   document.documentElement.setAttribute('ytmd-cd', String(options.cdStyle || 'smoke'));

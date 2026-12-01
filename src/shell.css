@@ -546,3 +546,61 @@ html.glass input[type='color'] {
 .cd-pearl i { background: linear-gradient(135deg, #fbf8f2, #d9d0c3); }
 .cd-midnight i { background: linear-gradient(135deg, #2b4a8f, #0b1530); }
 .cd-holo i { background: conic-gradient(#ff8ad8, #8affe1, #8ab4ff, #ffe48a, #ff8ad8); }
+
+/* ---------- CD animation dropdown ---------- */
+
+.color-row .select {
+  flex: none;
+  display: block;
+  position: relative;
+}
+
+.select select {
+  appearance: none;
+  min-width: 112px;
+  margin: 0;
+  padding: 7px 30px 7px 13px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.12s, background-color 0.12s;
+}
+
+.select select:hover {
+  border-color: var(--app-muted);
+}
+
+/* The list that opens follows the panel's colours too. */
+.select option {
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+/* A small chevron in the text colour. */
+.select::after {
+  content: '';
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -5px;
+  border-right: 1.7px solid var(--app-muted);
+  border-bottom: 1.7px solid var(--app-muted);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+html.glass .select select {
+  background: color-mix(in srgb, var(--app-text) 10%, transparent);
+  border-color: color-mix(in srgb, var(--app-text) 18%, transparent);
+}
+
+/* The open list cannot be see-through, so it stays solid in glass mode. */
+html.glass .select option {
+  background: var(--app-bg);
+}

@@ -43,8 +43,9 @@ if (!app.requestSingleInstanceLock()) app.quit();
 // ---------- small JSON store (settings + window position) ----------
 
 const storeFile = () => path.join(app.getPath('userData'), 'ytm-desktop.json');
-let store = { colors: { ...theme.DEFAULT_COLORS }, glass: false, case3d: false, cdStyle: 'smoke', pageCd: true, window: null };
+let store = { colors: { ...theme.DEFAULT_COLORS }, glass: false, case3d: false, cdStyle: 'smoke', cdMotion: 'spin', pageCd: true, window: null };
 const isCdStyle = (id) => theme.CD_STYLES.some((style) => style.id === id);
+const isCdMotion = (id) => theme.CD_MOTIONS.some((motion) => motion.id === id);
 let saveTimer = null;
 
 function loadStore() {
@@ -54,6 +55,7 @@ function loadStore() {
     store.glass = raw.glass === true;
     store.case3d = raw.case3d === true;
     if (isCdStyle(raw.cdStyle)) store.cdStyle = raw.cdStyle;
+    if (isCdMotion(raw.cdMotion)) store.cdMotion = raw.cdMotion;
     store.pageCd = raw.pageCd !== false;
     if (raw.window && typeof raw.window === 'object') store.window = raw.window;
   } catch {
@@ -207,7 +209,7 @@ const layoutCss = () => fs.readFileSync(path.join(__dirname, 'ytm-style.css'), '
 
 async function applyVariables() {
   if (!view || !isMusicPage(view.webContents)) return;
-  view.webContents.send('ytmd-options', { case3d: store.case3d, cdStyle: store.cdStyle, pageCd: store.pageCd });
+  view.webContents.send('ytmd-options', { case3d: store.case3d, cdStyle: store.cdStyle, cdMotion: store.cdMotion, pageCd: store.pageCd });
   const previous = variablesKey;
   try {
     variablesKey = await view.webContents.insertCSS(theme.variablesCss(store.colors, { glass: store.glass }));
@@ -227,7 +229,7 @@ function applyTheme() {
     win.setBackgroundColor(paint);
   }
   if (view) view.setBackgroundColor(paint);
-  sendToShell('theme', { colors: store.colors, palette: p, glass: store.glass, case3d: store.case3d, cdStyle: store.cdStyle });
+  sendToShell('theme', { colors: store.colors, palette: p, glass: store.glass, case3d: store.case3d, cdStyle: store.cdStyle, cdMotion: store.cdMotion });
   applyVariables();
 }
 
@@ -393,6 +395,8 @@ ipcMain.handle('settings:get', () => ({
   case3d: store.case3d,
   cdStyle: store.cdStyle,
   cdStyles: theme.CD_STYLES,
+  cdMotion: store.cdMotion,
+  cdMotions: theme.CD_MOTIONS,
   presets: theme.PRESETS,
   defaults: theme.DEFAULT_COLORS,
 }));
@@ -420,6 +424,14 @@ ipcMain.on('settings:set-glass', (_event, on) => {
 ipcMain.on('settings:set-cd-style', (_event, id) => {
   if (!isCdStyle(id)) return;
   store.cdStyle = id;
+  saveStoreSoon();
+  applyTheme();
+});
+
+// How the CD moves by itself (Spin, Sway, Float...).
+ipcMain.on('settings:set-cd-motion', (_event, id) => {
+  if (!isCdMotion(id)) return;
+  store.cdMotion = id;
   saveStoreSoon();
   applyTheme();
 });

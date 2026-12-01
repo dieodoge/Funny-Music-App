@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('ytmd', {
   setGlass: (on) => ipcRenderer.send('settings:set-glass', on),
   setCase3d: (on) => ipcRenderer.send('settings:set-case3d', on),
   setCdStyle: (id) => ipcRenderer.send('settings:set-cd-style', id),
+  setCdMotion: (id) => ipcRenderer.send('settings:set-cd-motion', id),
   setDrawer: (open) => ipcRenderer.send('drawer:set', open),
   onWindowState: on('win:state'),
   onNavState: on('nav:state'),

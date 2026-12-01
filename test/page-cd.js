@@ -120,6 +120,40 @@ const check = (name, ok, detail = '') => {
   await shell.click('#btn-settings');
   await shell.click('.cd-style[data-id="pearl"]');
   check('CD colour picker changes the CD style', await until(async () => (await state()).style === 'pearl', 5000));
+
+  // CD animation dropdown: each style moves the case its own way.
+  const pose = () =>
+    ytm.evaluate(() => {
+      const tf = document.querySelector('#ytmd-case .box').style.transform;
+      const num = (name) => parseFloat((tf.match(new RegExp(`${name}\\((-?[\\d.]+)`)) || [])[1]);
+      return { lift: -num('translateY'), y: num('rotateY'), x: num('rotateX') };
+    });
+  const watch = async (ms) => {
+    const seen = [];
+    for (let end = Date.now() + ms; Date.now() < end; ) {
+      seen.push(await pose());
+      await sleep(150);
+    }
+    const span = (k) => Math.max(...seen.map((p) => p[k])) - Math.min(...seen.map((p) => p[k]));
+    return { y: span('y'), x: span('x'), lift: span('lift') };
+  };
+  const options = await shell.evaluate(() => [...document.querySelectorAll('#cd-motion option')].map((o) => o.value));
+  check('The CD animation dropdown lists the animations', options.join(',') === 'spin,sway,float,flip,tumble,still', options.join(', '));
+  await shell.selectOption('#cd-motion', 'float');
+  await sleep(1500);
+  const float = await watch(3000);
+  check('Float: the CD rises and sinks', float.lift > 4, `moved ${float.lift.toFixed(1)}px up and down`);
+  await shell.selectOption('#cd-motion', 'sway');
+  await sleep(1500);
+  const sway = await watch(3500);
+  check('Sway: the CD rocks without turning all the way round', sway.y > 15 && sway.y < 90, `swung through ${Math.round(sway.y)}°`);
+  await shell.selectOption('#cd-motion', 'still');
+  await sleep(2000);
+  const still = await watch(1500);
+  check('Still: the CD stays put', still.y < 1 && still.x < 1 && still.lift < 0.5, JSON.stringify(still));
+  await sleep(800);
+  check('The CD animation choice is remembered', JSON.parse(fs.readFileSync(path.join(profile, 'ytm-desktop.json'), 'utf8')).cdMotion === 'still');
+  await shell.screenshot({ path: path.join(__dirname, 'out', '19-cd-motion-setting.png') }).catch(() => {});
   await require('./screen-grab')(app, path.join(__dirname, 'out', '18-page-cd.png'));
 
   await app.close().catch(() => {});
