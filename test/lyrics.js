@@ -42,6 +42,21 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
     ipcMain.removeHandler('lyrics:get');
     ipcMain.handle('lyrics:get', () => ({ synced: [], plain: 'First untimed line\nSecond untimed line\n\nThird after a gap', instrumental: false }));
   });
+  // Every frame from here until the new lyrics show: is YouTube Music's own lyrics panel ever bare while Lyrics is chosen?
+  await ytm.evaluate(() => {
+    window.__bare = { frames: 0, bare: 0, on: true };
+    const look = () => {
+      if (!window.__bare.on) return;
+      const chosen = document.querySelector('ytmusic-player-page tp-yt-paper-tab.iron-selected');
+      const panel = document.querySelector('ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]');
+      if (chosen && /lyrics/i.test(chosen.textContent) && panel && panel.getClientRects().length) {
+        window.__bare.frames++;
+        if (!panel.hasAttribute('ytmd-synced')) window.__bare.bare++;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   await until(() => ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); if (n) (n.querySelector('button') || n).click(); return Boolean(n); }), 30000);
   const plain = await until(() => ytm.evaluate(() => {
     const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
@@ -51,6 +66,17 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
     return { rows: [...l.querySelectorAll('.line')].map((r) => (r.classList.contains('gap') ? '(gap)' : r.textContent)), credit: l.querySelector('.credit').textContent, now: l.querySelectorAll('.line.now').length };
   }), 90000);
   check('Songs without timing get the same big lyrics view', Boolean(plain) && plain.rows.join('|') === 'First untimed line|Second untimed line|(gap)|Third after a gap' && plain.now === 0, plain ? `${plain.rows.join(' | ')} — ${plain.credit}` : 'not shown');
+  const bare = await ytm.evaluate(() => { window.__bare.on = false; return window.__bare; });
+  check('Changing song keeps the lyrics view up (no flash of the plain page lyrics)', bare.frames > 10 && bare.bare === 0, `${bare.bare} of ${bare.frames} frames bare`);
+  // Untimed lyrics glide along with the song: later in the song, further down the words.
+  const shiftAt = async (part) => {
+    await ytm.evaluate((p) => { const v = document.querySelector('ytmusic-player video'); v.currentTime = v.duration * p; }, part);
+    await sleep(1500);
+    return ytm.evaluate(() => parseFloat(document.querySelector('#ytmd-lyrics .lines').style.getPropertyValue('--shift')));
+  };
+  const early = await shiftAt(0.15);
+  const late = await shiftAt(0.85);
+  check('Untimed lyrics scroll along with the song', Number.isFinite(early) && Number.isFinite(late) && early - late > 40, `${early}px early, ${late}px late`);
   await require('./screen-grab')(app, path.join(__dirname, 'out', '17-lyrics-untimed.png'));
 
   // YouTube Music reuses the Lyrics panel for Up next: the queue must show there.

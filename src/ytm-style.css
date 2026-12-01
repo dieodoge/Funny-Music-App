@@ -1025,6 +1025,40 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
 
 #ytmd-lyrics .lines {
   padding: 0 40px 0 20px;
+  transition: opacity 0.35s ease;
+}
+
+/* Between songs: the old lines fade away and a soft pause breathes in their
+   place until the new song's lyrics rise in. */
+#ytmd-lyrics.waiting .lines {
+  opacity: 0;
+}
+
+#ytmd-lyrics .viewport::after {
+  content: '• • •';
+  position: absolute;
+  left: 20px;
+  top: 42%;
+  font: 800 22px/1 'Segoe UI', Roboto, sans-serif;
+  letter-spacing: 0.35em;
+  color: var(--app-text);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+#ytmd-lyrics.waiting .viewport::after {
+  animation: ytmd-wait 1.6s ease-in-out infinite;
+}
+
+@keyframes ytmd-wait {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.65;
+  }
 }
 
 #ytmd-lyrics .line {
@@ -1080,13 +1114,15 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   }
 }
 
-/* Untimed lyrics: everything readable at once, scrolled by hand. */
+/* Untimed lyrics: they glide along with the song at a steady pace, and the
+   lines around the estimated spot are the brightest. No single line is lit in
+   the accent colour, because the timing is only a guess. */
 #ytmd-lyrics.plain .line {
-  opacity: 0.85;
+  opacity: max(0.3, calc(0.95 - var(--d) * 0.12));
   filter: none;
   cursor: default;
   font-size: clamp(19px, 2vw, 26px);
-  transition-delay: 0s;
+  transition: transform 0.45s linear, opacity 0.8s ease, color 0.5s ease;
 }
 
 #ytmd-lyrics.plain .line.gap {
@@ -1121,6 +1157,10 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   #ytmd-lyrics .lines.enter .line {
     transition: none !important;
     animation: none !important;
+  }
+  #ytmd-lyrics.waiting .viewport::after {
+    animation: none;
+    opacity: 0.4;
   }
 }
 
