@@ -1340,3 +1340,36 @@ ytmusic-two-row-item-renderer:not([has-circle-cropped-thumbnail]) .ripple {
 ytmusic-two-row-item-renderer ytmusic-background-overlay-renderer {
   --ytmusic-background-overlay-background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.3)) !important;
 }
+
+/* ---------- spectrum seek bar (optional) ---------- */
+
+/* The glowing picture of the song sits where the seek bar track was. It lets
+   every click through, so seeking works exactly as before. */
+#ytmd-viz {
+  position: absolute;
+  z-index: 0;
+  height: 22px;
+  pointer-events: none;
+  /* A soft glow in the accent colour, gentle rather than bright. */
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--app-accent) 55%, transparent))
+    drop-shadow(0 0 10px color-mix(in srgb, var(--app-accent) 22%, transparent));
+}
+
+#ytmd-viz[hidden] {
+  display: none;
+}
+
+/* The plain track steps aside; its knob stays on top as the playhead. */
+html[ytmd-viz] ytmusic-player-bar #progress-bar {
+  z-index: 1;
+}
+
+html[ytmd-viz] ytmusic-player-bar #progress-bar #progressContainer,
+html[ytmd-viz] ytmusic-player-bar #progress-bar #primaryProgress,
+html[ytmd-viz] ytmusic-player-bar #progress-bar #secondaryProgress {
+  background: transparent !important;
+}
+
+html[ytmd-viz] ytmusic-player-bar #progress-bar .slider-knob-inner {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--app-accent) 70%, transparent);
+}

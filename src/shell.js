@@ -57,6 +57,7 @@ function render(theme) {
   document.documentElement.classList.toggle('glass', Boolean(theme.glass));
   $('toggle-glass').checked = Boolean(theme.glass);
   $('toggle-case3d').checked = Boolean(theme.case3d);
+  $('toggle-seek-viz').checked = Boolean(theme.seekViz);
   const motion = motions.find((m) => m.id === theme.cdMotion);
   if (motion) {
     $('cd-motion').value = motion.id;
@@ -133,6 +134,7 @@ for (const key of KEYS) {
 $('btn-reset').addEventListener('click', () => api.resetColors());
 $('toggle-glass').addEventListener('change', (event) => api.setGlass(event.target.checked));
 $('toggle-case3d').addEventListener('change', (event) => api.setCase3d(event.target.checked));
+$('toggle-seek-viz').addEventListener('change', (event) => api.setSeekViz(event.target.checked));
 
 // The CD animation dropdown (Spin, Sway, Float...).
 function buildCdMotions(list) {

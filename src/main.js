@@ -43,7 +43,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 // ---------- small JSON store (settings + window position) ----------
 
 const storeFile = () => path.join(app.getPath('userData'), 'ytm-desktop.json');
-let store = { colors: { ...theme.DEFAULT_COLORS }, glass: false, case3d: false, cdStyle: 'smoke', cdMotion: 'spin', pageCd: true, window: null };
+let store = { colors: { ...theme.DEFAULT_COLORS }, glass: false, case3d: false, cdStyle: 'smoke', cdMotion: 'spin', pageCd: true, seekViz: false, window: null };
 const isCdStyle = (id) => theme.CD_STYLES.some((style) => style.id === id);
 const isCdMotion = (id) => theme.CD_MOTIONS.some((motion) => motion.id === id);
 let saveTimer = null;
@@ -54,6 +54,7 @@ function loadStore() {
     store.colors = theme.sanitize(raw.colors);
     store.glass = raw.glass === true;
     store.case3d = raw.case3d === true;
+    store.seekViz = raw.seekViz === true;
     if (isCdStyle(raw.cdStyle)) store.cdStyle = raw.cdStyle;
     if (isCdMotion(raw.cdMotion)) store.cdMotion = raw.cdMotion;
     store.pageCd = raw.pageCd !== false;
@@ -209,7 +210,7 @@ const layoutCss = () => fs.readFileSync(path.join(__dirname, 'ytm-style.css'), '
 
 async function applyVariables() {
   if (!view || !isMusicPage(view.webContents)) return;
-  view.webContents.send('ytmd-options', { case3d: store.case3d, cdStyle: store.cdStyle, cdMotion: store.cdMotion, pageCd: store.pageCd });
+  view.webContents.send('ytmd-options', { case3d: store.case3d, cdStyle: store.cdStyle, cdMotion: store.cdMotion, pageCd: store.pageCd, seekViz: store.seekViz });
   const previous = variablesKey;
   try {
     variablesKey = await view.webContents.insertCSS(theme.variablesCss(store.colors, { glass: store.glass }));
@@ -229,7 +230,7 @@ function applyTheme() {
     win.setBackgroundColor(paint);
   }
   if (view) view.setBackgroundColor(paint);
-  sendToShell('theme', { colors: store.colors, palette: p, glass: store.glass, case3d: store.case3d, cdStyle: store.cdStyle, cdMotion: store.cdMotion });
+  sendToShell('theme', { colors: store.colors, palette: p, glass: store.glass, case3d: store.case3d, cdStyle: store.cdStyle, cdMotion: store.cdMotion, seekViz: store.seekViz });
   applyVariables();
 }
 
@@ -393,6 +394,7 @@ ipcMain.handle('settings:get', () => ({
   palette: theme.palette(store.colors),
   glass: store.glass,
   case3d: store.case3d,
+  seekViz: store.seekViz,
   cdStyle: store.cdStyle,
   cdStyles: theme.CD_STYLES,
   cdMotion: store.cdMotion,
@@ -440,6 +442,13 @@ ipcMain.on('settings:set-cd-motion', (_event, id) => {
 ipcMain.on('settings:set-page-cd', (event, on) => {
   if (!view || event.sender !== view.webContents) return;
   store.pageCd = Boolean(on);
+  saveStoreSoon();
+  applyTheme();
+});
+
+// The seek bar drawn as the song's glowing spectrum, or the plain bar.
+ipcMain.on('settings:set-seek-viz', (_event, on) => {
+  store.seekViz = Boolean(on);
   saveStoreSoon();
   applyTheme();
 });

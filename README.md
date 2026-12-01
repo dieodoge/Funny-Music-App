@@ -50,6 +50,12 @@ In the colors panel, under **Style**:
   you browse during a song) becomes a CD case. It turns by itself while music
   plays (slowly while paused); drag it to turn or tilt it; click it to open the
   full player.
+- **Spectrum seek bar**: the song's progress bar becomes a soft, glowing
+  picture of the music. Each moment of the song is a bar as tall as the music
+  was loud there, drawn as you listen; the part already played glows in your
+  accent colour and the bars at the playhead move with the music. The loudness
+  is read live from what is playing; nothing is downloaded, saved or sent.
+  Clicking and dragging the bar still seeks.
 - **CD animation**: how the CD moves by itself, from a dropdown: Spin, Sway,
   Float, Flip, Tumble or Still. You can still drag it to turn it in every one.
 - **CD color**: Smoke, Clear, Accent, Pearl, Midnight or Holo, for both 3D cases.
@@ -100,6 +106,7 @@ Node.js is bundled in `.tools\node` (not installed system-wide). From this folde
 .tools\node\node.exe test\page-cd.js      3D CD on the now-playing page
 .tools\node\node.exe test\case-stays.js   CD case stays through page changes
 .tools\node\node.exe test\lyrics.js       lyrics
+.tools\node\node.exe test\seek-viz.js     spectrum seek bar
 .tools\node\node.exe test\lyrics-lookup.js  lyrics name matching (no app needed)
 .tools\node\node.exe test\signin.js       every sign-in button
 ```
