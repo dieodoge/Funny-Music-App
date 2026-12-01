@@ -342,15 +342,12 @@ ytmusic-player-bar {
   height: var(--app-bar-h) !important;
   background: var(--app-base) !important;
   grid-template-areas: 'middle start end' !important;
-  grid-template-columns: minmax(0, 34fr) minmax(0, 32fr) minmax(0, 34fr) !important;
   color: var(--app-muted);
 }
 
 /* Track art, title, artist: left. */
 ytmusic-player-bar .middle-controls {
   justify-content: flex-start !important;
-  padding-left: 16px;
-  min-width: 0;
 }
 
 ytmusic-player-bar .thumbnail-image-wrapper .image {
@@ -358,8 +355,6 @@ ytmusic-player-bar .thumbnail-image-wrapper .image {
 }
 
 ytmusic-player-bar .content-info-wrapper {
-  min-width: 64px;
-  flex: 0 1 auto !important;
   max-width: none !important;
 }
 
@@ -447,8 +442,6 @@ ytmusic-player-bar .time-info {
 }
 
 ytmusic-player-bar #progress-bar {
-  left: 34% !important;
-  width: 32% !important;
   top: 42px !important;
   bottom: auto !important;
   margin: 0 !important;
@@ -652,9 +645,8 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
 }
 
 #ytmd-case {
+  /* Placed by the page helper (left / top). */
   position: fixed;
-  right: 40px;
-  bottom: calc(var(--app-bar-h) + 26px);
   width: 200px;
   height: 200px;
   perspective: 760px;
@@ -814,6 +806,9 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
   border-radius: 50%;
   background: radial-gradient(rgba(0, 0, 0, 0.5), transparent 70%);
   pointer-events: none;
+  /* Smaller and fainter while the case floats up (the Float animation). */
+  transform: scale(calc(1 - var(--lift, 0) / 45));
+  opacity: calc(1 - var(--lift, 0) / 30);
 }
 
 /* ---------- keeping the player bar tidy at every window width ---------- */
@@ -845,8 +840,7 @@ ytmusic-player-bar .middle-controls {
 }
 
 ytmusic-player-bar .thumbnail-image-wrapper,
-ytmusic-player-bar .middle-controls-buttons,
-#ytmd-album-button {
+ytmusic-player-bar .middle-controls-buttons {
   flex: none !important;
 }
 
@@ -865,7 +859,6 @@ ytmusic-player-bar .content-info-wrapper .byline {
 }
 
 ytmusic-player-bar #right-controls {
-  justify-content: flex-end !important;
   gap: 2px;
 }
 
@@ -1336,4 +1329,37 @@ ytmusic-two-row-item-renderer:not([has-circle-cropped-thumbnail]) .ripple {
 
 ytmusic-two-row-item-renderer ytmusic-background-overlay-renderer {
   --ytmusic-background-overlay-background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.3)) !important;
+}
+
+/* ---------- spectrum seek bar (optional) ---------- */
+
+/* The glowing spectrum sits where the seek bar track was. It lets every click
+   through, so seeking works exactly as before. */
+#ytmd-viz {
+  position: absolute;
+  z-index: 0;
+  height: 22px;
+  pointer-events: none;
+  /* A soft glow in the accent colour, gentle rather than bright. */
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--app-accent) 55%, transparent))
+    drop-shadow(0 0 10px color-mix(in srgb, var(--app-accent) 22%, transparent));
+}
+
+#ytmd-viz[hidden] {
+  display: none;
+}
+
+/* The plain track steps aside; its knob stays on top as the playhead. */
+html[ytmd-viz] ytmusic-player-bar #progress-bar {
+  z-index: 1;
+}
+
+html[ytmd-viz] ytmusic-player-bar #progress-bar #progressContainer,
+html[ytmd-viz] ytmusic-player-bar #progress-bar #primaryProgress,
+html[ytmd-viz] ytmusic-player-bar #progress-bar #secondaryProgress {
+  background: transparent !important;
+}
+
+html[ytmd-viz] ytmusic-player-bar #progress-bar .slider-knob-inner {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--app-accent) 70%, transparent);
 }

@@ -15,9 +15,8 @@ contextBridge.exposeInMainWorld('ytmd', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setColors: (colors) => ipcRenderer.send('settings:set-colors', colors),
   resetColors: () => ipcRenderer.send('settings:reset'),
-  setGlass: (on) => ipcRenderer.send('settings:set-glass', on),
-  setCase3d: (on) => ipcRenderer.send('settings:set-case3d', on),
-  setCdStyle: (id) => ipcRenderer.send('settings:set-cd-style', id),
+  // One of the simple settings (glass, case3d, seekViz, cdStyle, cdMotion).
+  setOption: (key, value) => ipcRenderer.send('settings:set', key, value),
   setDrawer: (open) => ipcRenderer.send('drawer:set', open),
   onWindowState: on('win:state'),
   onNavState: on('nav:state'),

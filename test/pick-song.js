@@ -1,7 +1,9 @@
 // Starts something to play for the tests. Prefers a song ("plays") row from
 // the home page; if there is none, opens a known album and plays a track there
 // (signed out, YouTube may play the music-video version of it).
-module.exports = async function playSong(ytm, until, sleep) {
+const { sleep, until, skipAdvert } = require('./helpers');
+
+module.exports = async function playSong(ytm) {
   const fromHome = await ytm.evaluate(() => {
     const rows = [...document.querySelectorAll('ytmusic-browse-response ytmusic-responsive-list-item-renderer')];
     const song = rows.find((r) => / plays/.test(r.textContent) && r.querySelector('ytmusic-play-button-renderer'));
@@ -27,8 +29,7 @@ module.exports = async function playSong(ytm, until, sleep) {
 // Makes sure what plays is a real song (album picture, not a video picture):
 // presses YouTube's own Song switch, and if the track only exists as a video,
 // skips ahead until a song comes up.
-module.exports.preferSong = async function preferSong(ytm, until) {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+module.exports.preferSong = async function preferSong(ytm) {
   const isSong = () =>
     ytm.evaluate(() => {
       const p = document.querySelector('ytmusic-player');
@@ -39,9 +40,8 @@ module.exports.preferSong = async function preferSong(ytm, until) {
   // Wait out a page reload (the player is briefly missing while YouTube Music restarts).
   await until(() => ytm.evaluate(() => Boolean(document.querySelector('ytmusic-player') && document.querySelector('ytmusic-player-bar .next-button'))), 30000);
   for (let attempt = 0; attempt < 8; attempt++) {
+    await ytm.evaluate(skipAdvert);
     await ytm.evaluate(() => {
-      const skip = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
-      if (skip && skip.offsetParent) skip.click();
       const button = document.querySelector('ytmusic-av-toggle .song-button[aria-pressed="false"]');
       if (button) button.click();
     });

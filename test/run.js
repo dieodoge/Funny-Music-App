@@ -24,20 +24,7 @@ function note(name, detail) {
   results.push({ name, ok: null, detail });
   console.log(`SKIP  ${name}  — ${detail}`);
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, timeout = 15000, step = 250) {
-  const end = Date.now() + timeout;
-  for (;;) {
-    try {
-      const value = await fn();
-      if (value) return value;
-    } catch {
-      /* page busy; retry */
-    }
-    if (Date.now() > end) return null;
-    await sleep(step);
-  }
-}
+const { sleep, until } = require('./helpers');
 
 async function launch() {
   const app = await electron.launch({
@@ -48,7 +35,9 @@ async function launch() {
   const pages = app.windows();
   const shell = pages.find((p) => p.url().startsWith('file:'));
   const ytm = pages.find((p) => !p.url().startsWith('file:'));
-  await until(() => ytm.evaluate(() => ['ytmusic-nav-bar', '#nav-bar-background', 'ytmusic-player-bar', 'ytmusic-guide-entry-renderer', '#ytmd-album-button'].every((s) => document.querySelector(s))), 60000);
+  await until(() => ytm.evaluate(() => // (Some starts have no player bar until a song plays: YouTube Music tries out
+  // both, so it is not waited for here.)
+  ['ytmusic-nav-bar', '#nav-bar-background', 'ytmusic-guide-entry-renderer'].every((s) => document.querySelector(s))), 60000);
   require('./crash-watch')(app, ytm);
   await sleep(2500);
   return { app, shell, ytm };
@@ -139,7 +128,7 @@ async function main() {
   check('App launches and loads music.youtube.com', ytm.url().startsWith('https://music.youtube.com'));
   // Retried: YouTube Music sometimes reloads itself right after starting.
   const layout = await until(() => ytm.evaluate(() => {
-    if (!['#nav-bar-background', 'ytmusic-player-bar', 'ytmusic-guide-renderer'].every((s) => document.querySelector(s))) return null;
+    if (!['#nav-bar-background', 'ytmusic-guide-renderer'].every((s) => document.querySelector(s))) return null;
     const r = (sel) => document.querySelector(sel)?.getBoundingClientRect();
     const guide = r('ytmusic-guide-renderer');
     const bar = r('ytmusic-player-bar');
@@ -148,19 +137,23 @@ async function main() {
       entries: [...document.querySelectorAll('ytmusic-guide-entry-renderer .title')].map((e) => e.textContent.trim()),
       barBg: getComputedStyle(document.querySelector('#nav-bar-background')).backgroundColor,
       panel: getComputedStyle(document.querySelector('ytmusic-app'), '::after').borderTopLeftRadius,
-      barArea: getComputedStyle(document.querySelector('ytmusic-player-bar')).gridTemplateAreas,
+      barArea: bar ? getComputedStyle(document.querySelector('ytmusic-player-bar')).gridTemplateAreas : null,
       bar,
     };
   }), 30000);
   if (!layout) console.log('page at start:', await ytm.evaluate(() => ({ url: location.href, missing: ['#nav-bar-background', 'ytmusic-player-bar', 'ytmusic-guide-renderer', 'ytmusic-app'].filter((s) => !document.querySelector(s)), title: document.title })).catch((e) => String(e).slice(0, 200)));
   check('Sidebar on the left with Home / Explore / Library', layout.guideLeft && ['Home', 'Explore', 'Library'].every((n) => layout.entries.includes(n)), layout.entries.join(', '));
-  check('Custom layout CSS is applied to the page', layout.panel === '12px' && /middle start end/.test(layout.barArea));
+  check('Custom layout CSS is applied to the page', layout.panel === '12px' && (layout.barArea === null || /middle start end/.test(layout.barArea)), layout.barArea === null ? 'panels (no player bar until a song plays)' : '');
   const s0 = await winState(app);
   check('Music view sits under the custom title bar', s0.view.y === 44 && s0.view.width === s0.bounds.width);
 
   // ---------- 2. album button with nothing playing ----------
-  const ab0 = await albumButton(ytm);
-  check('Album button exists and is disabled when nothing is playing', ab0 && ab0.disabled, ab0 && ab0.title);
+  if (layout.bar) {
+    const ab0 = await until(() => albumButton(ytm), 10000);
+    check('Album button exists and is disabled when nothing is playing', ab0 && ab0.disabled, ab0 && ab0.title);
+  } else {
+    note('Album button with nothing playing', 'no player bar until a song plays on this start');
+  }
 
   // ---------- 3. window controls ----------
   await shell.click('#btn-max');
@@ -263,7 +256,7 @@ async function main() {
   // ---------- 6. playback, player bar and album button (signed out, muted) ----------
   await until(() => ytm.evaluate(() => Boolean(document.querySelector('ytmusic-browse-response ytmusic-play-button-renderer'))), 30000);
   await sleep(1500);
-  await require('./pick-song')(ytm, until, sleep);
+  await require('./pick-song')(ytm);
   const song = await waitForSong(ytm);
   if (!song) {
     note('Playback checks', 'no song started within 2 minutes (adverts or network), so player-bar checks were not run');

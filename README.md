@@ -50,6 +50,14 @@ In the colors panel, under **Style**:
   you browse during a song) becomes a CD case. It turns by itself while music
   plays (slowly while paused); drag it to turn or tilt it; click it to open the
   full player.
+- **Spectrum seek bar**: the song's progress bar becomes a soft, glowing live
+  spectrum of the music. Bars along its whole length (low notes on the left,
+  high notes on the right) rise and fall smoothly with the sound; the part
+  already played glows in your accent colour. The sound is read live as it
+  plays; nothing is downloaded, saved or sent. Clicking and dragging the bar
+  still seeks.
+- **CD animation**: how the CD moves by itself, from a dropdown: Spin, Sway,
+  Float, Flip, Tumble or Still. You can still drag it to turn it in every one.
 - **CD color**: Smoke, Clear, Accent, Pearl, Midnight or Holo, for both 3D cases.
 
 Always on:
@@ -98,13 +106,21 @@ Node.js is bundled in `.tools\node` (not installed system-wide). From this folde
 .tools\node\node.exe test\page-cd.js      3D CD on the now-playing page
 .tools\node\node.exe test\case-stays.js   CD case stays through page changes
 .tools\node\node.exe test\lyrics.js       lyrics
+.tools\node\node.exe test\seek-viz.js     spectrum seek bar
 .tools\node\node.exe test\lyrics-lookup.js  lyrics name matching (no app needed)
 .tools\node\node.exe test\signin.js       every sign-in button
+.tools\node\node.exe test\packaged.js     the built app in dist\win-unpacked starts
+.tools\node\node.exe scripts\make-icon.js  redraw assets\icon.png and icon.ico
 ```
+
+The tests share `test/helpers.js` (waiting, PASS / FAIL lines, adverts, starting
+the app on a throwaway profile in `test/out`).
 
 Code layout: `src/main.js` (window, settings, saving), `src/shell.*` (top bar and
 colors panel), `src/ytm-style.css` (layout and colors applied to the page),
-`src/ytm-preload.js` (the Album button), `src/theme.js` (presets).
+`src/ytm-preload.js` (everything added to the page: Album button, disc and CD
+cases, lyrics, spectrum seek bar), `src/theme.js` (presets, CD styles and
+animations, colour variables), `src/lyrics.js` (the LRCLIB lookup).
 
 ## License
 

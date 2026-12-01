@@ -26,6 +26,16 @@ const CD_STYLES = [
   { id: 'holo', name: 'Holo' },
 ];
 
+// How the CD moves by itself (the 3D case and the CD on the now-playing page).
+const CD_MOTIONS = [
+  { id: 'spin', name: 'Spin', note: 'Turns round and round' },
+  { id: 'sway', name: 'Sway', note: 'Rocks gently from side to side' },
+  { id: 'float', name: 'Float', note: 'Hovers up and down, showing its cover' },
+  { id: 'flip', name: 'Flip', note: 'Shows the cover, then flips to the back now and then' },
+  { id: 'tumble', name: 'Tumble', note: 'Turns and tilts as if floating in space' },
+  { id: 'still', name: 'Still', note: 'Stays where you leave it after dragging' },
+];
+
 const DEFAULT_COLORS = {
   accent: PRESETS[0].accent,
   background: PRESETS[0].background,
@@ -90,23 +100,43 @@ function palette(input) {
   };
 }
 
-// CSS custom properties shared by the shell and the YouTube Music page.
+// The colour variables both the settings panel and the music page use, solid.
+function solidVars(p) {
+  return {
+    '--app-accent': p.accent,
+    '--app-bg': p.bg,
+    '--app-text': p.text,
+    '--app-base': p.base,
+    '--app-panel': p.bg,
+    '--app-surface': p.surface,
+    '--app-surface2': p.surface2,
+    '--app-border': p.border,
+    '--app-muted': p.muted,
+    '--app-on-accent': p.onAccent,
+    '--app-accent-soft': p.accentSoft,
+    '--app-solid': p.surface,
+    'color-scheme': p.dark ? 'dark' : 'light',
+  };
+}
+
+// CSS custom properties for the YouTube Music page.
 // With `glass` on, the window uses Windows' frosted-glass backdrop: the desktop
 // shows through, blurred, and the panels become tinted, glossy sheets on top.
 function variablesCss(input, options = {}) {
   const p = palette(input);
   const glass = Boolean(options.glass);
-  const vars = `:root{
-  --app-accent:${p.accent};--app-bg:${p.bg};--app-text:${p.text};
-  --app-base:${glass ? 'transparent' : p.base};
-  --app-panel:${glass ? `color-mix(in srgb, ${p.bg} 14%, transparent)` : p.bg};
-  --app-surface:${glass ? `color-mix(in srgb, ${p.text} 10%, transparent)` : p.surface};
-  --app-surface2:${glass ? `color-mix(in srgb, ${p.text} 17%, transparent)` : p.surface2};
-  --app-border:${glass ? `color-mix(in srgb, ${p.text} 16%, transparent)` : p.border};
-  --app-muted:${p.muted};--app-on-accent:${p.onAccent};--app-accent-soft:${p.accentSoft};
-  --app-solid:${p.surface};
-  color-scheme:${p.dark ? 'dark' : 'light'};
-}`;
+  const values = solidVars(p);
+  if (glass) {
+    // See-through layers, tinted with the chosen colours.
+    Object.assign(values, {
+      '--app-base': 'transparent',
+      '--app-panel': `color-mix(in srgb, ${p.bg} 14%, transparent)`,
+      '--app-surface': `color-mix(in srgb, ${p.text} 10%, transparent)`,
+      '--app-surface2': `color-mix(in srgb, ${p.text} 17%, transparent)`,
+      '--app-border': `color-mix(in srgb, ${p.text} 16%, transparent)`,
+    });
+  }
+  const vars = `:root{${Object.entries(values).map(([name, value]) => `${name}:${value};`).join('')}}`;
   if (!glass) return vars;
   const frost = `color-mix(in srgb, ${p.bg} 34%, transparent)`;
   const shadow = p.dark ? '0 1px 2px rgba(0,0,0,0.45)' : '0 1px 2px rgba(255,255,255,0.6)';
@@ -169,4 +199,4 @@ ytmusic-player-page{background:transparent !important;}
 ytmusic-app-layout[player-page-open] > #content{visibility:hidden !important;}`;
 }
 
-module.exports = { CD_STYLES, PRESETS, DEFAULT_COLORS, sanitize, palette, variablesCss, isHex };
+module.exports = { CD_STYLES, CD_MOTIONS, PRESETS, DEFAULT_COLORS, sanitize, palette, solidVars, variablesCss };

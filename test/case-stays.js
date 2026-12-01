@@ -1,50 +1,15 @@
 // Checks the 3D CD case stays on screen through ordinary YouTube Music changes
 // (other pages, search, the Colors panel, closing the small player), and only
 // steps aside for the full now-playing page. Run with:  node test/case-stays.js
-const path = require('path');
-const fs = require('fs');
-const { _electron: electron } = require('playwright-core');
+const { sleep, until, report, startApp, waitForMusic } = require('./helpers');
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (fn, t) => {
-  const end = Date.now() + t;
-  for (;;) {
-    try {
-      const v = await fn();
-      if (v) return v;
-    } catch {
-      /* retry */
-    }
-    if (Date.now() > end) return null;
-    await sleep(300);
-  }
-};
-let failed = 0;
-const check = (name, ok, detail = '') => {
-  if (!ok) failed++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
-};
+const { check, finish } = report();
 
 (async () => {
-  const profile = path.join(__dirname, 'out', 'profile-case-stays');
-  fs.rmSync(profile, { recursive: true, force: true });
-  fs.mkdirSync(profile, { recursive: true });
-  fs.writeFileSync(path.join(profile, 'ytm-desktop.json'), JSON.stringify({ case3d: true, glass: true, window: { x: 60, y: 40, width: 1300, height: 760 } }));
-  const app = await electron.launch({ args: [path.join(__dirname, '..')], env: { ...process.env, YTM_TEST: '1', YTM_USER_DATA: profile } });
-  await sleep(9000);
-  const shell = app.windows().find((p) => p.url().startsWith('file:'));
-  const ytm = app.windows().find((p) => !p.url().startsWith('file:'));
+  const { app, ytm, shell } = await startApp('case-stays', { case3d: true, glass: true, window: { x: 60, y: 40, width: 1300, height: 760 } });
 
-  await require('./pick-song')(ytm, until, sleep);
-  await until(
-    () =>
-      ytm.evaluate(() => {
-        const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
-        if (s && s.offsetParent) s.click();
-        return !document.querySelector('ytmusic-player .ad-showing') && document.querySelector('video').currentTime > 1;
-      }),
-    120000,
-  );
+  await require('./pick-song')(ytm);
+  await waitForMusic(ytm);
   // Wait out a page reload, then close the full player so the small one (and the case) show.
   await until(() => ytm.evaluate(() => Boolean(document.querySelector('ytmusic-player-bar .toggle-player-page-button'))), 30000);
   await ytm.evaluate(() => {
@@ -132,8 +97,7 @@ const check = (name, ok, detail = '') => {
   check('Case comes back when the now-playing page closes', await until(caseShown, 6000));
 
   await app.close().catch(() => {});
-  console.log(failed ? `\n${failed} failed` : '\nall passed');
-  process.exit(failed ? 1 : 0);
+  finish();
 })().catch((err) => {
   console.error(err);
   process.exit(2);
