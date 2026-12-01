@@ -1,22 +1,12 @@
 // Checks the synced lyrics in the Lyrics tab (looks lyrics up on LRCLIB).
 // Run with:  node test/lyrics.js
-const path = require('path'); const fs = require('fs');
-const { _electron: electron } = require('playwright-core');
-const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const until = async (fn, t) => { const end = Date.now() + t; for (;;) { try { const v = await fn(); if (v) return v; } catch {} if (Date.now() > end) return null; await sleep(300); } };
-let failed = 0;
-const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + name + (detail ? '  — ' + detail : '')); };
+const path = require('path');
+const { sleep, until, report, startApp, waitForMusic } = require('./helpers');
+const { check, finish } = report();
 (async () => {
-  const profile = path.join(__dirname, 'out', 'profile-lyrics');
-  fs.rmSync(profile, { recursive: true, force: true });
-  fs.mkdirSync(profile, { recursive: true });
-  fs.writeFileSync(path.join(profile, 'ytm-desktop.json'), JSON.stringify({ glass: true, colors: { accent: '#c2185b', background: '#fbe8ee', text: '#3a1424' }, window: { x: 60, y: 40, width: 1300, height: 760 } }));
-  const app = await electron.launch({ args: [path.join(__dirname, '..')], env: { ...process.env, YTM_TEST: '1', YTM_USER_DATA: profile } });
-  await sleep(9000);
-  const ytm = app.windows().find(p => !p.url().startsWith('file:'));
-  require('./crash-watch')(app, ytm);
-  await require('./pick-song')(ytm, until, sleep);
-  for (let i = 0; i < 60; i++) { await sleep(1000); const ok = await ytm.evaluate(() => { const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button'); if (s && s.offsetParent) s.click(); return !document.querySelector('ytmusic-player .ad-showing') && document.querySelector('video').currentTime > 1; }); if (ok) break; }
+  const { app, ytm } = await startApp('lyrics', { glass: true, colors: { accent: '#c2185b', background: '#fbe8ee', text: '#3a1424' }, window: { x: 60, y: 40, width: 1300, height: 760 } });
+  await require('./pick-song')(ytm);
+  await waitForMusic(ytm, 60000);
   await ytm.evaluate(() => { const t = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')].find(t => /lyrics/i.test(t.textContent)); t.click(); });
   const shown = await until(() => ytm.evaluate(() => { const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button'); if (s && s.offsetParent) s.click(); const l = document.getElementById('ytmd-lyrics'); return l && l.isConnected && l.querySelectorAll('.line').length; }), 120000);
   await ytm.evaluate(() => { document.querySelector('video').currentTime = 35; });
@@ -114,5 +104,5 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
   await ytm.evaluate(() => window.__noLyrics.disconnect());
 
   await app.close().catch(() => {});
-  process.exit(failed ? 1 : 0);
+  finish();
 })();

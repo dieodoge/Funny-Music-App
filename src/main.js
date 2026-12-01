@@ -43,21 +43,28 @@ if (!app.requestSingleInstanceLock()) app.quit();
 // ---------- small JSON store (settings + window position) ----------
 
 const storeFile = () => path.join(app.getPath('userData'), 'ytm-desktop.json');
-let store = { colors: { ...theme.DEFAULT_COLORS }, glass: false, case3d: false, cdStyle: 'smoke', cdMotion: 'spin', pageCd: true, seekViz: false, window: null };
-const isCdStyle = (id) => theme.CD_STYLES.some((style) => style.id === id);
-const isCdMotion = (id) => theme.CD_MOTIONS.some((motion) => motion.id === id);
+// The simple settings: their defaults, and which values each accepts.
+const oneOf = (list) => (value) => list.some((item) => item.id === value);
+const isOnOff = (value) => typeof value === 'boolean';
+const OPTIONS = {
+  glass: { start: false, ok: isOnOff }, // glass background
+  case3d: { start: false, ok: isOnOff }, // 3D CD case for the mini album art
+  seekViz: { start: false, ok: isOnOff }, // spectrum seek bar
+  pageCd: { start: true, ok: isOnOff }, // CD (or plain cover) on the now-playing page
+  cdStyle: { start: 'smoke', ok: oneOf(theme.CD_STYLES) },
+  cdMotion: { start: 'spin', ok: oneOf(theme.CD_MOTIONS) },
+};
+const store = { colors: { ...theme.DEFAULT_COLORS }, window: null };
+for (const [key, option] of Object.entries(OPTIONS)) store[key] = option.start;
+// The settings as the music page and the settings panel need them.
+const options = () => Object.fromEntries(Object.keys(OPTIONS).map((key) => [key, store[key]]));
 let saveTimer = null;
 
 function loadStore() {
   try {
     const raw = JSON.parse(fs.readFileSync(storeFile(), 'utf8'));
     store.colors = theme.sanitize(raw.colors);
-    store.glass = raw.glass === true;
-    store.case3d = raw.case3d === true;
-    store.seekViz = raw.seekViz === true;
-    if (isCdStyle(raw.cdStyle)) store.cdStyle = raw.cdStyle;
-    if (isCdMotion(raw.cdMotion)) store.cdMotion = raw.cdMotion;
-    store.pageCd = raw.pageCd !== false;
+    for (const [key, option] of Object.entries(OPTIONS)) if (option.ok(raw[key])) store[key] = raw[key];
     if (raw.window && typeof raw.window === 'object') store.window = raw.window;
   } catch {
     /* first launch or unreadable file: keep defaults */
@@ -86,7 +93,6 @@ let win = null;
 let view = null;
 let drawerOpen = false;
 let variablesKey = null;
-let rebuilding = false;
 
 function restoredBounds() {
   const saved = store.window;
@@ -189,13 +195,7 @@ function sendWindowState() {
 function sendNavState() {
   if (!view) return;
   const nav = view.webContents.navigationHistory;
-  let onMusic = false;
-  try {
-    onMusic = new URL(view.webContents.getURL()).hostname === 'music.youtube.com';
-  } catch {
-    /* blank page */
-  }
-  sendToShell('nav:state', { canGoBack: nav.canGoBack(), canGoForward: nav.canGoForward(), onMusic });
+  sendToShell('nav:state', { canGoBack: nav.canGoBack(), canGoForward: nav.canGoForward(), onMusic: isMusicPage(view.webContents) });
 }
 
 function isMusicPage(contents) {
@@ -210,7 +210,7 @@ const layoutCss = () => fs.readFileSync(path.join(__dirname, 'ytm-style.css'), '
 
 async function applyVariables() {
   if (!view || !isMusicPage(view.webContents)) return;
-  view.webContents.send('ytmd-options', { case3d: store.case3d, cdStyle: store.cdStyle, cdMotion: store.cdMotion, pageCd: store.pageCd, seekViz: store.seekViz });
+  view.webContents.send('ytmd-options', options());
   const previous = variablesKey;
   try {
     variablesKey = await view.webContents.insertCSS(theme.variablesCss(store.colors, { glass: store.glass }));
@@ -230,7 +230,7 @@ function applyTheme() {
     win.setBackgroundColor(paint);
   }
   if (view) view.setBackgroundColor(paint);
-  sendToShell('theme', { colors: store.colors, palette: p, glass: store.glass, case3d: store.case3d, cdStyle: store.cdStyle, cdMotion: store.cdMotion, seekViz: store.seekViz });
+  sendToShell('theme', { colors: store.colors, vars: theme.solidVars(p), ...options() });
   applyVariables();
 }
 
@@ -303,7 +303,7 @@ function createWindow() {
   wc.on('will-prevent-unload', (event) => event.preventDefault());
   // If the music page ever crashes, bring it back instead of leaving a blank window.
   wc.on('render-process-gone', (_event, details) => {
-    if (details.reason === 'clean-exit' || rebuilding) return;
+    if (details.reason === 'clean-exit') return;
     console.error('Music page stopped:', details.reason);
     setTimeout(() => {
       if (!wc.isDestroyed()) wc.loadURL(HOME_URL);
@@ -312,7 +312,9 @@ function createWindow() {
   wc.on('did-navigate', sendNavState);
   wc.on('did-navigate-in-page', sendNavState);
   wc.on('page-title-updated', (_e, title) => sendToShell('page:title', title));
-  // Requests to the sign-in page carry the sign-in identity; everything else is Chrome.
+  // Requests to the sign-in page carry the sign-in identity; everything else is
+  // Chrome. Only the request headers change: the page's own scripts still see
+  // Chrome (a page claiming Firefox while behaving like Chrome was refused too).
   wc.session.webRequest.onBeforeSendHeaders((details, callback) => {
     const headers = details.requestHeaders;
     if (isSignInUrl(details.url)) {
@@ -323,9 +325,6 @@ function createWindow() {
     }
     callback({ requestHeaders: headers });
   });
-  // Second variant: only the request headers change. The first variant also
-  // changed what the page's own scripts saw, and Google still refused; a page
-  // claiming Firefox while behaving like Chrome may itself have been the giveaway.
   wc.on('will-navigate', (event, url) => {
     if (!staysInApp(url)) {
       event.preventDefault();
@@ -358,9 +357,7 @@ function createWindow() {
     });
   }
   win.on('close', saveStoreNow);
-  const thisWindow = win;
   win.on('closed', () => {
-    if (win !== thisWindow) return; // already replaced by a new window
     win = null;
     view = null;
   });
@@ -391,16 +388,11 @@ ipcMain.on('nav:home', () => view && view.webContents.loadURL(HOME_URL));
 
 ipcMain.handle('settings:get', () => ({
   colors: store.colors,
-  palette: theme.palette(store.colors),
-  glass: store.glass,
-  case3d: store.case3d,
-  seekViz: store.seekViz,
-  cdStyle: store.cdStyle,
+  vars: theme.solidVars(theme.palette(store.colors)),
+  ...options(),
   cdStyles: theme.CD_STYLES,
-  cdMotion: store.cdMotion,
   cdMotions: theme.CD_MOTIONS,
   presets: theme.PRESETS,
-  defaults: theme.DEFAULT_COLORS,
 }));
 
 ipcMain.on('settings:set-colors', (_event, colors) => {
@@ -415,46 +407,11 @@ ipcMain.on('settings:reset', () => {
   applyTheme();
 });
 
-// Glass look on/off. Applied live: the music keeps playing.
-ipcMain.on('settings:set-glass', (_event, on) => {
-  store.glass = Boolean(on);
-  saveStoreSoon();
-  applyTheme();
-});
-
-// Flat spinning disc or the 3D CD case for the mini album art.
-ipcMain.on('settings:set-cd-style', (_event, id) => {
-  if (!isCdStyle(id)) return;
-  store.cdStyle = id;
-  saveStoreSoon();
-  applyTheme();
-});
-
-// How the CD moves by itself (Spin, Sway, Float...).
-ipcMain.on('settings:set-cd-motion', (_event, id) => {
-  if (!isCdMotion(id)) return;
-  store.cdMotion = id;
-  saveStoreSoon();
-  applyTheme();
-});
-
-// The CD / cover switch on the now-playing page (sent from the music page itself).
-ipcMain.on('settings:set-page-cd', (event, on) => {
-  if (!view || event.sender !== view.webContents) return;
-  store.pageCd = Boolean(on);
-  saveStoreSoon();
-  applyTheme();
-});
-
-// The seek bar drawn as the song's glowing spectrum, or the plain bar.
-ipcMain.on('settings:set-seek-viz', (_event, on) => {
-  store.seekViz = Boolean(on);
-  saveStoreSoon();
-  applyTheme();
-});
-
-ipcMain.on('settings:set-case3d', (_event, on) => {
-  store.case3d = Boolean(on);
+// One setting changed (from the settings panel, or the CD / Cover switch on the
+// music page). Applied live: the music keeps playing.
+ipcMain.on('settings:set', (_event, key, value) => {
+  if (!Object.hasOwn(OPTIONS, key) || !OPTIONS[key].ok(value)) return;
+  store[key] = value;
   saveStoreSoon();
   applyTheme();
 });
@@ -512,6 +469,4 @@ app.whenReady().then(() => {
 
 app.on('will-quit', () => globalShortcut.unregisterAll());
 
-app.on('window-all-closed', () => {
-  if (!rebuilding) app.quit();
-});
+app.on('window-all-closed', () => app.quit());

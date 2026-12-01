@@ -5,6 +5,8 @@ const KEYS = ['accent', 'background', 'text'];
 let presets = [];
 let colors = {};
 let motions = []; // the CD animations, with their descriptions
+// The on/off switches in the Style section, and the setting each one controls.
+const SWITCHES = { 'toggle-glass': 'glass', 'toggle-case3d': 'case3d', 'toggle-seek-viz': 'seekViz' };
 
 // ---------- window buttons ----------
 
@@ -55,9 +57,7 @@ document.addEventListener('keydown', (event) => {
 function render(theme) {
   colors = theme.colors;
   document.documentElement.classList.toggle('glass', Boolean(theme.glass));
-  $('toggle-glass').checked = Boolean(theme.glass);
-  $('toggle-case3d').checked = Boolean(theme.case3d);
-  $('toggle-seek-viz').checked = Boolean(theme.seekViz);
+  for (const [id, key] of Object.entries(SWITCHES)) $(id).checked = Boolean(theme[key]);
   const motion = motions.find((m) => m.id === theme.cdMotion);
   if (motion) {
     $('cd-motion').value = motion.id;
@@ -68,19 +68,9 @@ function render(theme) {
     button.classList.toggle('active', on);
     button.setAttribute('aria-checked', String(on));
   }
+  // The same colour variables as the music page (made in theme.js).
   const root = document.documentElement.style;
-  const p = theme.palette;
-  root.setProperty('--app-accent', p.accent);
-  root.setProperty('--app-bg', p.bg);
-  root.setProperty('--app-text', p.text);
-  root.setProperty('--app-base', p.base);
-  root.setProperty('--app-surface', p.surface);
-  root.setProperty('--app-surface2', p.surface2);
-  root.setProperty('--app-border', p.border);
-  root.setProperty('--app-muted', p.muted);
-  root.setProperty('--app-on-accent', p.onAccent);
-  root.setProperty('--app-accent-soft', p.accentSoft);
-  root.setProperty('color-scheme', p.dark ? 'dark' : 'light');
+  for (const [name, value] of Object.entries(theme.vars)) root.setProperty(name, value);
 
   for (const key of KEYS) {
     const input = $('color-' + key);
@@ -132,9 +122,9 @@ for (const key of KEYS) {
 }
 
 $('btn-reset').addEventListener('click', () => api.resetColors());
-$('toggle-glass').addEventListener('change', (event) => api.setGlass(event.target.checked));
-$('toggle-case3d').addEventListener('change', (event) => api.setCase3d(event.target.checked));
-$('toggle-seek-viz').addEventListener('change', (event) => api.setSeekViz(event.target.checked));
+for (const [id, key] of Object.entries(SWITCHES)) {
+  $(id).addEventListener('change', (event) => api.setOption(key, event.target.checked));
+}
 
 // The CD animation dropdown (Spin, Sway, Float...).
 function buildCdMotions(list) {
@@ -143,7 +133,7 @@ function buildCdMotions(list) {
   select.textContent = '';
   for (const motion of list) select.append(new Option(motion.name, motion.id));
 }
-$('cd-motion').addEventListener('change', (event) => api.setCdMotion(event.target.value));
+$('cd-motion').addEventListener('change', (event) => api.setOption('cdMotion', event.target.value));
 
 function buildCdStyles(styles) {
   const host = $('cd-styles');
@@ -158,7 +148,7 @@ function buildCdStyles(styles) {
     const label = document.createElement('span');
     label.textContent = style.name;
     button.append(dot, label);
-    button.addEventListener('click', () => api.setCdStyle(style.id));
+    button.addEventListener('click', () => api.setOption('cdStyle', style.id));
     host.append(button);
   }
 }

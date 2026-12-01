@@ -3,7 +3,7 @@
 // Run with:  node test/signin.js
 const path = require('path'); const fs = require('fs');
 const { _electron: electron } = require('playwright-core');
-const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const { sleep } = require('./helpers');
 (async () => {
   const profile = path.join(__dirname, 'out', 'profile-sign');
   fs.rmSync(profile, { recursive: true, force: true });
@@ -33,5 +33,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await tryButton('Library page "Sign in"', async (p) => { await p.click('ytmusic-guide-entry-renderer:has-text("Library")'); await sleep(4000); console.log('   library buttons: ' + JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('ytmusic-browse-response a, ytmusic-browse-response button')].filter(e => e.getClientRects().length).map(e => e.tagName + ':' + e.textContent.trim().slice(0, 20) + ':' + (e.href || '').slice(0, 50))))); }, (p) => p.click('ytmusic-browse-response :is(a, button):has-text("Sign in")', { timeout: 5000 }));
   await tryButton('Top bar "Sign in" while a song plays', async (p) => { await p.evaluate(() => document.querySelector('ytmusic-browse-response ytmusic-play-button-renderer').click()); await sleep(12000); }, (p) => p.click('ytmusic-nav-bar a.sign-in-link'));
   await tryButton('Like button sign-in prompt while a song plays', async (p) => { await p.evaluate(() => document.querySelector('ytmusic-browse-response ytmusic-play-button-renderer').click()); await sleep(12000); await p.evaluate(() => { const b = document.querySelector('ytmusic-player-bar #like-button-renderer button[aria-label*="ike"]'); if (b) b.click(); }); await sleep(2500); console.log('   popup: ' + JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('ytmusic-popup-container a, ytmusic-popup-container button, tp-yt-iron-dropdown a, tp-yt-iron-dropdown button')].filter(e => e.getClientRects().length).map(e => e.tagName + ':' + e.textContent.trim().slice(0, 20) + ':' + (e.href || '').slice(0, 60))))); }, (p) => p.click(':is(ytmusic-popup-container, tp-yt-iron-dropdown) :is(a, button):has-text("Sign in")', { timeout: 5000 }));
-  await app.close();
+  // Closing can hang after visiting Google's sign-in page; do not wait for ever.
+  await Promise.race([app.close().catch(() => {}), sleep(10000)]);
+  process.exit(0);
 })();

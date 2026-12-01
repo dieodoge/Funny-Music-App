@@ -3,51 +3,17 @@
 // CD colour picker work and are remembered. Run with:  node test/page-cd.js
 const path = require('path');
 const fs = require('fs');
-const { _electron: electron } = require('playwright-core');
+const { sleep, until, report, startApp, waitForMusic } = require('./helpers');
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (fn, t) => {
-  const end = Date.now() + t;
-  for (;;) {
-    try {
-      const v = await fn();
-      if (v) return v;
-    } catch {
-      /* retry */
-    }
-    if (Date.now() > end) return null;
-    await sleep(300);
-  }
-};
-let failed = 0;
-const check = (name, ok, detail = '') => {
-  if (!ok) failed++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
-};
+const { check, finish } = report();
 
 (async () => {
-  const profile = path.join(__dirname, 'out', 'profile-page-cd');
-  fs.rmSync(profile, { recursive: true, force: true });
-  fs.mkdirSync(profile, { recursive: true });
   // The corner 3D case is off: the page's CD must show regardless.
-  fs.writeFileSync(path.join(profile, 'ytm-desktop.json'), JSON.stringify({ glass: true, cdStyle: 'holo', window: { x: 60, y: 40, width: 1240, height: 820 } }));
-  const app = await electron.launch({ args: [path.join(__dirname, '..')], env: { ...process.env, YTM_TEST: '1', YTM_USER_DATA: profile } });
-  await sleep(9000);
-  const ytm = app.windows().find((p) => !p.url().startsWith('file:'));
-  require('./crash-watch')(app, ytm);
-  const shell = app.windows().find((p) => p.url().startsWith('file:'));
+  const { app, profile, ytm, shell } = await startApp('page-cd', { glass: true, cdStyle: 'holo', window: { x: 60, y: 40, width: 1240, height: 820 } });
 
-  await require('./pick-song')(ytm, until, sleep);
-  await until(
-    () =>
-      ytm.evaluate(() => {
-        const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
-        if (s && s.offsetParent) s.click();
-        return !document.querySelector('ytmusic-player .ad-showing') && document.querySelector('video').currentTime > 1;
-      }),
-    120000,
-  );
-  const mode = await require('./pick-song').preferSong(ytm, until);
+  await require('./pick-song')(ytm);
+  await waitForMusic(ytm);
+  const mode = await require('./pick-song').preferSong(ytm);
   await ytm.evaluate(() => {
     if (document.querySelector('ytmusic-app-layout[player-page-open]')) return;
     const h = document.querySelector('ytmusic-player-bar .toggle-player-page-button');
@@ -157,8 +123,7 @@ const check = (name, ok, detail = '') => {
   await require('./screen-grab')(app, path.join(__dirname, 'out', '18-page-cd.png'));
 
   await app.close().catch(() => {});
-  console.log(failed ? `\n${failed} failed` : '\nall passed');
-  process.exit(failed ? 1 : 0);
+  finish();
 })().catch((err) => {
   console.error(err);
   process.exit(2);

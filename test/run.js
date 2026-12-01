@@ -24,20 +24,7 @@ function note(name, detail) {
   results.push({ name, ok: null, detail });
   console.log(`SKIP  ${name}  — ${detail}`);
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, timeout = 15000, step = 250) {
-  const end = Date.now() + timeout;
-  for (;;) {
-    try {
-      const value = await fn();
-      if (value) return value;
-    } catch {
-      /* page busy; retry */
-    }
-    if (Date.now() > end) return null;
-    await sleep(step);
-  }
-}
+const { sleep, until } = require('./helpers');
 
 async function launch() {
   const app = await electron.launch({
@@ -269,7 +256,7 @@ async function main() {
   // ---------- 6. playback, player bar and album button (signed out, muted) ----------
   await until(() => ytm.evaluate(() => Boolean(document.querySelector('ytmusic-browse-response ytmusic-play-button-renderer'))), 30000);
   await sleep(1500);
-  await require('./pick-song')(ytm, until, sleep);
+  await require('./pick-song')(ytm);
   const song = await waitForSong(ytm);
   if (!song) {
     note('Playback checks', 'no song started within 2 minutes (adverts or network), so player-bar checks were not run');

@@ -17,23 +17,9 @@ function check(name, ok, detail = '') {
   results.push({ name, ok: Boolean(ok) });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, timeout = 15000, step = 300) {
-  const end = Date.now() + timeout;
-  for (;;) {
-    try {
-      const value = await fn();
-      if (value) return value;
-    } catch {
-      /* retry */
-    }
-    if (Date.now() > end) return null;
-    await sleep(step);
-  }
-}
+const { sleep, until } = require('./helpers');
 
-// The window is rebuilt when the see-through switch changes, so always look
-// the two pages up again.
+// The two pages, once the music page is ready.
 async function pages(app) {
   return until(async () => {
     const open = app.windows().filter((p) => !p.isClosed());
@@ -75,9 +61,9 @@ async function waitForSong(ytm) {
 
   // ---------- spinning mini album art ----------
   await until(() => ytm.evaluate(() => Boolean(document.querySelector('ytmusic-browse-response ytmusic-play-button-renderer'))), 30000);
-  await require('./pick-song')(ytm, until, sleep);
+  await require('./pick-song')(ytm);
   await waitForSong(ytm);
-  const songMode = await require('./pick-song').preferSong(ytm, until);
+  const songMode = await require('./pick-song').preferSong(ytm);
   check('Test is playing a song (not a music video)', Boolean(songMode), songMode === 'simulated' ? 'YouTube only offered videos signed out; song layout simulated' : 'real song');
   await waitForSong(ytm);
   await sleep(1500);

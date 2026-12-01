@@ -4,52 +4,15 @@
 // back. Run with:  node test/seek-viz.js
 const path = require('path');
 const fs = require('fs');
-const { _electron: electron } = require('playwright-core');
+const { sleep, until, report, startApp, waitForMusic } = require('./helpers');
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (fn, t) => {
-  const end = Date.now() + t;
-  for (;;) {
-    try {
-      const v = await fn();
-      if (v) return v;
-    } catch {
-      /* retry */
-    }
-    if (Date.now() > end) return null;
-    await sleep(300);
-  }
-};
-let failed = 0;
-const check = (name, ok, detail = '') => {
-  if (!ok) failed++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
-};
+const { check, finish } = report();
 
 (async () => {
-  const profile = path.join(__dirname, 'out', 'profile-seek-viz');
-  fs.rmSync(profile, { recursive: true, force: true });
-  fs.mkdirSync(profile, { recursive: true });
-  fs.writeFileSync(path.join(profile, 'ytm-desktop.json'), JSON.stringify({ glass: true, window: { x: 60, y: 40, width: 1240, height: 820 } }));
-  const app = await electron.launch({ args: [path.join(__dirname, '..')], env: { ...process.env, YTM_TEST: '1', YTM_USER_DATA: profile } });
-  await sleep(9000);
-  const ytm = app.windows().find((p) => !p.url().startsWith('file:'));
-  require('./crash-watch')(app, ytm);
-  const shell = app.windows().find((p) => p.url().startsWith('file:'));
+  const { app, profile, ytm, shell } = await startApp('seek-viz', { glass: true, window: { x: 60, y: 40, width: 1240, height: 820 } });
 
-  await require('./pick-song')(ytm, until, sleep);
-  const noAdvert = () =>
-    until(
-      () =>
-        ytm.evaluate(() => {
-          const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
-          if (s && s.offsetParent) s.click();
-          const v = document.querySelector('ytmusic-player video');
-          return !document.querySelector('ytmusic-player .ad-showing') && v && !v.paused && v.currentTime > 1;
-        }),
-      120000,
-    );
-  await noAdvert();
+  await require('./pick-song')(ytm);
+  await waitForMusic(ytm);
 
   const state = () =>
     ytm.evaluate(() => {
@@ -162,8 +125,7 @@ const check = (name, ok, detail = '') => {
   check('The choice is remembered', JSON.parse(fs.readFileSync(path.join(profile, 'ytm-desktop.json'), 'utf8')).seekViz === true);
 
   await app.close().catch(() => {});
-  console.log(failed ? `\n${failed} failed` : '\nall passed');
-  process.exit(failed ? 1 : 0);
+  finish();
 })().catch((err) => {
   console.error(err);
   process.exit(2);

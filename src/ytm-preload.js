@@ -1,8 +1,22 @@
-// Runs inside the YouTube Music page. Its only job is the "View full album"
-// button in the player bar: it finds the album link YouTube Music already
-// shows for the current track and opens it when the button is clicked.
+// Runs inside the YouTube Music page (in its own JavaScript world). It adds the
+// app's extras on top of the page: the "View full album" button, the spinning
+// mini disc and the 3D CD case, the CD on the now-playing page, the spectrum
+// seek bar and the synced lyrics. Each part is described in its own section.
 
 const { ipcRenderer } = require('electron');
+
+// The music player's own video element (the page can hold other, unrelated ones).
+const playerVideo = () => document.querySelector('ytmusic-player video') || document.querySelector('video');
+
+// Runs a check, ignoring the errors of a page that is in the middle of changing
+// (the next run picks it up again).
+function safely(fn) {
+  try {
+    fn();
+  } catch {
+    /* the page is mid-update */
+  }
+}
 
 const BUTTON_ID = 'ytmd-album-button';
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -117,11 +131,9 @@ function sync() {
 
 // Marks the page while music is actually playing (the mini album disc spins then).
 function markPlaying() {
-  const media = document.querySelector('video');
+  const media = playerVideo();
   document.documentElement.toggleAttribute('ytmd-playing', Boolean(media && !media.paused && !media.ended));
 }
-
-// Scroll position, used in see-through mode to keep content out from under the bars.
 
 // The current track's artwork. Depending on the track and the window size the
 // page keeps it in different places, so several are tried; any that failed to
@@ -309,12 +321,10 @@ function turnCase(now) {
   spin.frame = requestAnimationFrame(turnCase);
   // Briefly after a layout change the panels are still gliding: keep up with them.
   if (now < (spin.followUntil || 0)) {
-    try {
+    safely(() => {
       syncCase();
       syncPageCd();
-    } catch {
-      /* ignore */
-    }
+    });
   }
 }
 
@@ -322,6 +332,15 @@ function videoAreaShown() {
   const area = document.querySelector('ytmusic-player #song-video');
   return Boolean(area && area.getClientRects().length);
 }
+
+// Adverts and music videos keep the mini picture a plain rectangle (a wide video
+// cropped into a circle becomes a squashed oval).
+function markAdvertOrVideo() {
+  document.documentElement.toggleAttribute('ytmd-ad', advertShowing() || videoAreaShown());
+}
+
+// The 3D case is wanted (switched on, on the now-playing page, or still showing).
+const caseWanted = () => options.case3d || document.documentElement.hasAttribute('ytmd-page-cd') || Boolean(spin.el && !spin.el.hidden);
 
 // Settings sent by the app (see main.js): the 3D case, CD colour and animation, CD / Cover,
 // and the spectrum seek bar.
@@ -354,7 +373,7 @@ function buildPageCdSwitch() {
     event.stopPropagation();
     options.pageCd = !options.pageCd;
     syncPageCd();
-    ipcRenderer.send('settings:set-page-cd', options.pageCd);
+    ipcRenderer.send('settings:set', 'pageCd', options.pageCd);
   });
   return button;
 }
@@ -423,10 +442,6 @@ function syncCase() {
   const layout = document.querySelector('ytmusic-app-layout');
   const state = (layout && layout.getAttribute('player-ui-state')) || '';
   const advert = advertShowing();
-  const videoShown = videoAreaShown();
-  // Adverts and music videos keep the plain rectangle (a wide video cropped
-  // into a circle becomes a squashed oval). Only used by the flat disc.
-  root.toggleAttribute('ytmd-ad', advert || videoShown);
 
   // The case stays up whenever something is loaded in the player and the full
   // now-playing page is not open, whatever YouTube Music does with its own
@@ -476,9 +491,8 @@ function syncCase() {
   let top;
   let scale = 1;
   if (cover && cover.width > 40 && cover.height > 40) {
-    // Sized to the album cover it stands in for.
-    // The visible case is 176 x 156 inside its 200px box; fill ~80% of the area.
-    // At least as big as the cover it replaces, filling ~80% of the area, never spilling out.
+    // The visible case is 176 x 156 inside its 200px box. It is at least as big
+    // as the cover it replaces and fills about 80% of the area, never spilling out.
     const art = player.querySelector('#song-image').getBoundingClientRect();
     const wanted = Math.max(Math.min(art.width, art.height), Math.min(cover.width, cover.height * 1.12) * 0.8);
     scale = Math.max(1, Math.min(wanted, cover.width * 0.95, cover.height * 1.05) / 176);
@@ -507,8 +521,6 @@ function syncCase() {
   const y = `${((top + size / 2 - (size * scale) / 2) / scale).toFixed(2)}px`;
   if (host.style.left !== x) host.style.left = x;
   if (host.style.top !== y) host.style.top = y;
-  host.style.right = 'auto';
-  host.style.bottom = 'auto';
 
   if (host.hidden) host.hidden = false;
   root.setAttribute('ytmd-case-on', '');
@@ -524,11 +536,7 @@ function scheduleSync() {
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    try {
-      sync();
-    } catch {
-      /* the page is mid-update; the next change will retry */
-    }
+    safely(sync);
   });
 }
 
@@ -773,9 +781,6 @@ const lyricState = {
   pos: 0, // untimed lyrics: the estimated line, with a fraction
   flowAt: 0, // untimed lyrics: when that estimate was last updated
 };
-
-// The music player's own video element (the page can hold other, unrelated ones).
-const playerVideo = () => document.querySelector('ytmusic-player video') || document.querySelector('video');
 
 function currentTrack() {
   const media = playerVideo();
@@ -1162,25 +1167,18 @@ function start() {
       if (watchBar()) clearInterval(waitForBar);
     }, 500);
   }
+  // Runs a check every so often while the window is showing (or always).
+  const every = (ms, fn, always = false) =>
+    setInterval(() => {
+      if (always || !document.hidden) safely(fn);
+    }, ms);
+
   // Safety net, and the page address (for album playlists) is not in the bar.
-  setInterval(() => {
-    if (document.hidden) return;
-    try {
-      sync();
-    } catch {
-      /* ignore */
-    }
-  }, 2000);
+  every(2000, sync);
   scheduleSync();
 
   // Move the CD case the moment the space changes (window resized, Colors panel).
-  window.addEventListener('resize', () => {
-    try {
-      if (spin.el && !spin.el.hidden) syncCase();
-    } catch {
-      /* ignore */
-    }
-  });
+  window.addEventListener('resize', () => safely(() => spin.el && !spin.el.hidden && syncCase()));
 
   // In glass mode the page scrolls inside the main panel; a newly opened page
   // starts at its top, as it does when the whole window scrolls.
@@ -1195,14 +1193,11 @@ function start() {
   let quick = 0;
   const quickSync = () => {
     quick = 0;
-    try {
-      syncPageCd();
-      syncLyrics();
-      if (options.case3d || document.documentElement.hasAttribute('ytmd-page-cd') || (spin.el && !spin.el.hidden)) syncCase();
-      spin.followUntil = performance.now() + 700;
-    } catch {
-      /* the page is mid-update; the regular checks retry */
-    }
+    safely(markAdvertOrVideo);
+    safely(syncPageCd);
+    safely(syncLyrics);
+    if (caseWanted()) safely(syncCase);
+    spin.followUntil = performance.now() + 700;
   };
   new MutationObserver((changes) => {
     for (const change of changes) {
@@ -1220,54 +1215,29 @@ function start() {
     attributeFilter: ['page-type', 'playback-mode', 'player-ui-state'],
   });
 
-  // Synced lyrics: checked twice a second (cheap), animated only while the Lyrics tab is open.
-  setInterval(() => {
-    if (document.hidden) return;
-    try {
-      syncPageCd();
-      syncLyrics();
-      syncViz();
-    } catch {
-      /* ignore */
-    }
-  }, 500);
+  // Twice a second (cheap): the CD on the now-playing page and the 3D case,
+  // the lyrics (animated only while their tab is open) and the spectrum bar.
+  // Each part on its own, so a hiccup in one never holds up the others.
+  every(500, () => {
+    safely(markAdvertOrVideo);
+    safely(syncPageCd);
+    if (caseWanted()) safely(syncCase);
+    safely(syncLyrics);
+    safely(syncViz);
+  });
 
   // Spectrum seek bar: how loud each moment of the song is. This keeps going
   // in the background (at most once a second there) so the shape is complete.
-  setInterval(() => {
-    try {
-      recordViz();
-    } catch {
-      /* ignore */
-    }
-  }, 250);
+  every(250, recordViz, true);
 
   // Media events do not bubble, so listen during the capture phase.
   for (const type of ['play', 'playing', 'pause', 'ended', 'emptied']) {
     document.addEventListener(type, markPlaying, true);
   }
-  setInterval(() => {
-    if (document.hidden) return;
-    try {
-      markPlaying();
-      checkVideoPicture();
-    } catch {
-      /* ignore */
-    }
-  }, 1000);
-  setInterval(() => {
-    // Nothing to do unless the 3D case is switched on (or still showing).
-    const pageCase = document.documentElement.hasAttribute('ytmd-page-cd');
-    if (document.hidden || (!options.case3d && !pageCase && !(spin.el && !spin.el.hidden))) {
-      if (!options.case3d) document.documentElement.toggleAttribute('ytmd-ad', advertShowing() || videoAreaShown());
-      return;
-    }
-    try {
-      syncCase();
-    } catch {
-      /* ignore */
-    }
-  }, 500);
+  every(1000, () => {
+    markPlaying();
+    checkVideoPicture();
+  });
 }
 
 if (document.readyState === 'loading') {
