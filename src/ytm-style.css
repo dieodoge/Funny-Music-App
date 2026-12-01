@@ -1333,8 +1333,8 @@ ytmusic-two-row-item-renderer ytmusic-background-overlay-renderer {
 
 /* ---------- spectrum seek bar (optional) ---------- */
 
-/* The glowing picture of the song sits where the seek bar track was. It lets
-   every click through, so seeking works exactly as before. */
+/* The glowing spectrum sits where the seek bar track was. It lets every click
+   through, so seeking works exactly as before. */
 #ytmd-viz {
   position: absolute;
   z-index: 0;

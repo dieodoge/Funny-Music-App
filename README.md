@@ -50,12 +50,12 @@ In the colors panel, under **Style**:
   you browse during a song) becomes a CD case. It turns by itself while music
   plays (slowly while paused); drag it to turn or tilt it; click it to open the
   full player.
-- **Spectrum seek bar**: the song's progress bar becomes a soft, glowing
-  picture of the music. Each moment of the song is a bar as tall as the music
-  was loud there, drawn as you listen; the part already played glows in your
-  accent colour and the bars at the playhead move with the music. The loudness
-  is read live from what is playing; nothing is downloaded, saved or sent.
-  Clicking and dragging the bar still seeks.
+- **Spectrum seek bar**: the song's progress bar becomes a soft, glowing live
+  spectrum of the music. Bars along its whole length (low notes on the left,
+  high notes on the right) rise and fall smoothly with the sound; the part
+  already played glows in your accent colour. The sound is read live as it
+  plays; nothing is downloaded, saved or sent. Clicking and dragging the bar
+  still seeks.
 - **CD animation**: how the CD moves by itself, from a dropdown: Spin, Sway,
   Float, Flip, Tumble or Still. You can still drag it to turn it in every one.
 - **CD color**: Smoke, Clear, Accent, Pearl, Midnight or Holo, for both 3D cases.

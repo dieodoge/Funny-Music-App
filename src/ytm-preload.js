@@ -542,16 +542,18 @@ function scheduleSync() {
 
 // ---------- spectrum seek bar (optional) ----------
 //
-// The seek bar becomes the shape of the song: one soft bar for each moment of
-// it, as tall as the music was loud there. The loudness is read live from what
-// is playing (nothing is downloaded, saved or sent) and remembered in memory
-// for the last few songs. The part already played glows in the accent colour,
-// the bars at the playhead move with the music, and moments not heard yet wait
-// as small dots. The seek bar still works as before underneath.
+// The seek bar becomes a live spectrum of the music: soft bars along its whole
+// length, low notes on the left and high notes on the right, every one rising
+// and falling with the sound. Each bar eases up quickly and settles slowly, at
+// the screen's own frame rate, so the line moves smoothly. The part already
+// played glows in the accent colour, the rest is faint. The sound is read live
+// as it plays (nothing is downloaded, saved or sent), and the seek bar still
+// works underneath.
 
 const VIZ_ID = 'ytmd-viz';
-const VIZ_SLOTS = 240; // moments per song
 const VIZ_HEIGHT = 22; // px
+const VIZ_LOW = 40; // Hz, the left end
+const VIZ_HIGH = 11000; // Hz, the right end (above this music has little to show)
 const viz = {
   ctx: null,
   analyser: null,
@@ -559,12 +561,12 @@ const viz = {
   media: null,
   connecting: false,
   canvas: null,
-  key: '',
-  song: null,
-  songs: new Map(),
-  live: 0,
+  bars: new Float32Array(0), // the height of each bar now, 0 to 1
+  peaks: new Float32Array(0), // each band's recent loudest, so quiet high notes move too
+  target: new Float32Array(0), // where each bar is heading this frame
+  level: 0,
+  last: 0,
   frame: 0,
-  drawnAt: 0,
   colors: { accent: '#8b7cf6', text: '#f2f2f7' },
   colorsAt: 0,
 };
@@ -588,10 +590,10 @@ async function connectAudio(media) {
     }
     const source = ctx.createMediaElementSource(media);
     const analyser = ctx.createAnalyser();
-    analyser.fftSize = 256;
-    // No smoothing here: it would only update each time the level is read (a
-    // few times a second when recording), making the bars lag; the drawing
-    // smooths the moving bars itself.
+    analyser.fftSize = 2048; // fine enough steps for the low notes on the left
+    analyser.minDecibels = -85;
+    analyser.maxDecibels = -20;
+    // The drawing does its own smoothing, tied to the frame time.
     analyser.smoothingTimeConstant = 0;
     source.connect(analyser);
     analyser.connect(ctx.destination);
@@ -605,39 +607,6 @@ async function connectAudio(media) {
   }
 }
 
-// How loud the music is right now, 0 to 1 (mostly the lower, musical bands).
-function vizLevel() {
-  viz.analyser.getByteFrequencyData(viz.data);
-  let sum = 0;
-  const bands = Math.min(64, viz.data.length);
-  for (let i = 1; i < bands; i++) sum += viz.data[i];
-  return sum / (bands - 1) / 255;
-}
-
-// A few times a second (once a second in the background): note how loud the
-// current moment of the song is.
-function recordViz() {
-  const media = viz.media;
-  if (!options.seekViz || !viz.analyser || !media || media.paused || advertShowing()) return;
-  const meta = navigator.mediaSession && navigator.mediaSession.metadata;
-  if (!meta || !Number.isFinite(media.duration) || media.duration <= 0) return;
-  const key = `${meta.title}\n${meta.artist}\n${Math.round(media.duration)}`;
-  if (key !== viz.key) {
-    viz.key = key;
-    viz.song = viz.songs.get(key) || { sum: new Float32Array(VIZ_SLOTS), n: new Uint16Array(VIZ_SLOTS), peak: 0.05 };
-    viz.songs.delete(key);
-    viz.songs.set(key, viz.song);
-    if (viz.songs.size > 30) viz.songs.delete(viz.songs.keys().next().value);
-  }
-  const level = vizLevel();
-  if (document.hidden) viz.live = level;
-  const slot = Math.min(VIZ_SLOTS - 1, Math.floor((media.currentTime / media.duration) * VIZ_SLOTS));
-  viz.song.sum[slot] += level;
-  viz.song.n[slot]++;
-  // The loudest moment so far is the full height.
-  viz.song.peak = Math.max(viz.song.peak, viz.song.sum[slot] / viz.song.n[slot]);
-}
-
 // The seek bar that is showing (at some widths the page keeps two player bars).
 function vizTarget() {
   for (const bar of document.querySelectorAll('ytmusic-player-bar')) {
@@ -645,6 +614,47 @@ function vizTarget() {
     if (track && track.getClientRects().length && track.getBoundingClientRect().width > 40) return { bar, track };
   }
   return null;
+}
+
+// Reads the music once and moves every bar toward it, smoothly whatever the
+// frame rate: quick to rise, slow to fall.
+function stepBars(count, dt, playing) {
+  if (viz.bars.length !== count) {
+    viz.bars = new Float32Array(count);
+    viz.peaks = new Float32Array(count).fill(0.3);
+    viz.target = new Float32Array(count);
+  }
+  const target = viz.target.fill(0);
+  if (playing) {
+    viz.analyser.getByteFrequencyData(viz.data);
+    const data = viz.data;
+    const hzPerBin = viz.ctx.sampleRate / 2 / data.length;
+    const high = Math.min(VIZ_HIGH, viz.ctx.sampleRate / 2);
+    let sum = 0;
+    for (let i = 0; i < count; i++) {
+      // Even steps in pitch (each bar a bit wider in Hz than the one before).
+      const lo = (VIZ_LOW * (high / VIZ_LOW) ** (i / count)) / hzPerBin;
+      const hi = (VIZ_LOW * (high / VIZ_LOW) ** ((i + 1) / count)) / hzPerBin;
+      let v = 0;
+      for (let b = Math.floor(lo); b <= Math.max(Math.floor(lo), Math.floor(hi)); b++) v = Math.max(v, data[b] || 0);
+      v /= 255;
+      sum += v;
+      // Each band against its own recent loudest (forgotten over a few seconds);
+      // the high bands are naturally quieter, so they need less to move.
+      viz.peaks[i] = Math.max(v, viz.peaks[i] * 0.85 ** dt, 0.3 - 0.18 * (i / count));
+      target[i] = Math.min(1, 0.45 * v + 0.55 * (v / viz.peaks[i])) ** 1.4;
+    }
+    viz.level = sum / count;
+  } else {
+    viz.level = 0;
+  }
+  // Neighbours blend a little, so the line flows like a wave instead of jittering.
+  const rise = 1 - Math.exp(-dt * 24);
+  const fall = 1 - Math.exp(-dt * 6);
+  for (let i = 0; i < count; i++) {
+    const t = (target[Math.max(0, i - 1)] + 2 * target[i] + target[Math.min(count - 1, i + 1)]) / 4;
+    viz.bars[i] += (t - viz.bars[i]) * (t > viz.bars[i] ? rise : fall);
+  }
 }
 
 function drawViz(now) {
@@ -655,90 +665,64 @@ function drawViz(now) {
   if (!target || document.hidden) {
     if (viz.canvas) viz.canvas.hidden = true;
     root.removeAttribute('ytmd-viz');
+    viz.last = 0;
     return;
   }
-  // Smooth while playing; a slow refresh while paused.
-  const every = media.paused ? 300 : 33;
-  if (now - viz.drawnAt >= every) {
-    viz.drawnAt = now;
-    // The bars at the playhead follow the music closely but softly.
-    if (!media.paused) viz.live += (vizLevel() - viz.live) * 0.35;
-    if (now - viz.colorsAt > 1000) {
-      const style = getComputedStyle(root);
-      viz.colors = { accent: style.getPropertyValue('--app-accent').trim() || viz.colors.accent, text: style.getPropertyValue('--app-text').trim() || viz.colors.text };
-      viz.colorsAt = now;
-    }
-    if (!viz.canvas) {
-      viz.canvas = document.createElement('canvas');
-      viz.canvas.id = VIZ_ID;
-    }
-    const canvas = viz.canvas;
-    if (canvas.parentElement !== target.bar) target.bar.append(canvas);
-    const barBox = target.bar.getBoundingClientRect();
-    const box = target.track.getBoundingClientRect();
-    const left = `${Math.round(box.left - barBox.left)}px`;
-    const top = `${Math.round(box.top + box.height / 2 - barBox.top - VIZ_HEIGHT / 2)}px`;
-    const width = `${Math.round(box.width)}px`;
-    if (canvas.style.left !== left) canvas.style.left = left;
-    if (canvas.style.top !== top) canvas.style.top = top;
-    if (canvas.style.width !== width) canvas.style.width = width;
-    const dpr = devicePixelRatio || 1;
-    const W = Math.max(1, Math.round(box.width * dpr));
-    const H = Math.round(VIZ_HEIGHT * dpr);
-    if (canvas.width !== W) canvas.width = W;
-    if (canvas.height !== H) canvas.height = H;
-    paintViz(canvas.getContext('2d'), W, H, dpr, media);
-    // The current loudness, readable from outside (the tests check the sound gets here).
-    const level = viz.live.toFixed(2);
-    if (canvas.dataset.level !== level) canvas.dataset.level = level;
-    canvas.hidden = false;
-    root.setAttribute('ytmd-viz', '');
+  const dt = Math.min(0.1, (now - (viz.last || now)) / 1000);
+  viz.last = now;
+  if (now - viz.colorsAt > 1000) {
+    const style = getComputedStyle(root);
+    viz.colors = { accent: style.getPropertyValue('--app-accent').trim() || viz.colors.accent, text: style.getPropertyValue('--app-text').trim() || viz.colors.text };
+    viz.colorsAt = now;
   }
-  viz.frame = requestAnimationFrame(drawViz);
+  if (!viz.canvas) {
+    viz.canvas = document.createElement('canvas');
+    viz.canvas.id = VIZ_ID;
+  }
+  const canvas = viz.canvas;
+  if (canvas.parentElement !== target.bar) target.bar.append(canvas);
+  const barBox = target.bar.getBoundingClientRect();
+  const box = target.track.getBoundingClientRect();
+  const left = `${Math.round(box.left - barBox.left)}px`;
+  const top = `${Math.round(box.top + box.height / 2 - barBox.top - VIZ_HEIGHT / 2)}px`;
+  const width = `${Math.round(box.width)}px`;
+  if (canvas.style.left !== left) canvas.style.left = left;
+  if (canvas.style.top !== top) canvas.style.top = top;
+  if (canvas.style.width !== width) canvas.style.width = width;
+  const dpr = devicePixelRatio || 1;
+  const W = Math.max(1, Math.round(box.width * dpr));
+  const H = Math.round(VIZ_HEIGHT * dpr);
+  if (canvas.width !== W) canvas.width = W;
+  if (canvas.height !== H) canvas.height = H;
+  const count = Math.max(24, Math.min(180, Math.floor(box.width / 4)));
+  stepBars(count, dt, !media.paused);
+  paintViz(canvas.getContext('2d'), W, H, dpr, media, count);
+  // The current loudness, readable from outside (the tests check the sound gets here).
+  const level = viz.level.toFixed(2);
+  if (canvas.dataset.level !== level) canvas.dataset.level = level;
+  canvas.hidden = false;
+  root.setAttribute('ytmd-viz', '');
+  // Every frame while anything is still moving; once paused and settled, only now and then.
+  const moving = !media.paused || viz.bars.some((h) => h > 0.01);
+  viz.frame = moving ? requestAnimationFrame(drawViz) : setTimeout(() => requestAnimationFrame(drawViz), 400);
 }
 
-function paintViz(g, W, H, dpr, media) {
-  const song = viz.key && viz.song;
-  const count = Math.max(24, Math.min(VIZ_SLOTS, Math.floor(W / dpr / 4)));
+function paintViz(g, W, H, dpr, media, count) {
   const step = W / count;
   const barW = Math.max(1, step * 0.56);
-  const done = Number.isFinite(media.duration) && media.duration > 0 ? (media.currentTime / media.duration) * count : 0;
-  const peak = song ? song.peak : 0.05;
-  const shape = (level) => (0.14 + 0.86 * Math.min(1, level / peak) ** 1.5) * H;
-  const live = shape(viz.live);
+  const done = Number.isFinite(media.duration) && media.duration > 0 ? (media.currentTime / media.duration) * W : 0;
+  const rest = 2.2 * dpr; // a resting bar is a small rounded dot
   const played = new Path2D();
   const ahead = new Path2D();
-  const dots = new Path2D();
   for (let i = 0; i < count; i++) {
-    const from = Math.floor((i * VIZ_SLOTS) / count);
-    const to = Math.max(from + 1, Math.floor(((i + 1) * VIZ_SLOTS) / count));
-    let sum = 0;
-    let n = 0;
-    for (let s = from; s < to && song; s++) {
-      if (song.n[s]) {
-        sum += song.sum[s] / song.n[s];
-        n++;
-      }
-    }
-    let h = n ? shape(sum / n) : 0;
-    // The bars at the playhead move with the music.
-    const near = Math.abs(i + 0.5 - done);
-    if (!media.paused && near < 2) h = Math.max(h, live * (1 - near / 2));
+    const h = rest + viz.bars[i] * (H - rest);
     const x = i * step + (step - barW) / 2;
-    if (h < 2.5 * dpr) {
-      const r = 1.1 * dpr;
-      dots.moveTo(x + barW / 2 + r, H / 2);
-      dots.arc(x + barW / 2, H / 2, r, 0, Math.PI * 2);
-    } else {
-      (i < done ? played : ahead).roundRect(x, (H - h) / 2, barW, h, barW / 2);
-    }
+    (x + barW / 2 < done ? played : ahead).roundRect(x, (H - h) / 2, barW, h, barW / 2);
   }
   g.clearRect(0, 0, W, H);
-  g.globalAlpha = 0.22;
+  g.globalAlpha = 0.28;
   g.fillStyle = viz.colors.text;
   g.fill(ahead);
-  g.globalAlpha = 0.3;
-  g.fill(dots);
   g.globalAlpha = 0.92;
   g.fillStyle = viz.colors.accent;
   g.fill(played);
@@ -1225,10 +1209,6 @@ function start() {
     safely(syncLyrics);
     safely(syncViz);
   });
-
-  // Spectrum seek bar: how loud each moment of the song is. This keeps going
-  // in the background (at most once a second there) so the shape is complete.
-  every(250, recordViz, true);
 
   // Media events do not bubble, so listen during the capture phase.
   for (const type of ['play', 'playing', 'pause', 'ended', 'emptied']) {

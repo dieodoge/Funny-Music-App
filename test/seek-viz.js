@@ -72,26 +72,54 @@ const { check, finish } = report();
   await ytm.evaluate(() => { document.querySelector('ytmusic-player video').volume = 1; });
   check('The volume still controls the sound', quiet < full * 0.6, `loudness ${full.toFixed(2)} at full volume, ${quiet.toFixed(2)} turned down`);
 
-  // The part already played is painted in the accent colour.
+  // The part already played is painted in the accent colour, and nothing past the playhead is.
   const painted = await ytm.evaluate(() => {
     const c = document.getElementById('ytmd-viz');
-    const g = c.getContext('2d');
-    const px = g.getImageData(0, 0, c.width, c.height).data;
+    const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const v = document.querySelector('ytmusic-player video');
+    const playhead = (v.currentTime / v.duration) * c.width;
     const probe = document.createElement('i');
     probe.style.color = 'var(--app-accent)';
     document.body.append(probe);
     const [ar, ag, ab] = getComputedStyle(probe).color.match(/\d+/g).map(Number);
     probe.remove();
-    let accent = 0;
-    let other = 0;
+    let before = 0;
+    let after = 0;
     for (let i = 0; i < px.length; i += 4) {
-      if (px[i + 3] < 120) continue;
-      if (Math.abs(px[i] - ar) + Math.abs(px[i + 1] - ag) + Math.abs(px[i + 2] - ab) < 40) accent++;
-      else other++;
+      if (px[i + 3] < 120 || Math.abs(px[i] - ar) + Math.abs(px[i + 1] - ag) + Math.abs(px[i + 2] - ab) >= 40) continue;
+      if ((i / 4) % c.width < playhead + 6) before++;
+      else after++;
     }
-    return { accent, other };
+    return { before, after };
   });
-  check('The part already played glows in the accent colour', painted.accent > 20, JSON.stringify(painted));
+  check('The part already played glows in the accent colour, and only that part', painted.before > 0 && painted.after === 0, `${painted.before} glowing pixels before the playhead, ${painted.after} after it`);
+
+  // The whole line reacts: bar heights across each quarter of it, a moment apart.
+  const heights = () =>
+    ytm.evaluate(() => {
+      const c = document.getElementById('ytmd-viz');
+      const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      const tall = [];
+      for (let x = 0; x < c.width; x++) {
+        let top = c.height / 2;
+        for (let y = 0; y < c.height / 2; y++) {
+          if (px[(y * c.width + x) * 4 + 3] > 20) {
+            top = y;
+            break;
+          }
+        }
+        tall.push(c.height - 2 * top);
+      }
+      const quarter = Math.floor(c.width / 4);
+      return [0, 1, 2, 3].map((q) => Math.max(...tall.slice(q * quarter, (q + 1) * quarter)));
+    });
+  const motion = [];
+  for (let i = 0; i < 12; i++) {
+    motion.push(await heights());
+    await sleep(120);
+  }
+  const moved = [0, 1, 2, 3].map((q) => Math.max(...motion.map((m) => m[q])) - Math.min(...motion.map((m) => m[q])));
+  check('The whole line moves with the music, end to end', moved.every((m) => m >= 4), `each quarter rose and fell by ${moved.join(', ')} px`);
   await sleep(6000);
   await ytm.screenshot({ path: path.join(__dirname, 'out', '20-seek-viz.png'), clip: await ytm.evaluate(() => { const b = document.querySelector('ytmusic-player-bar').getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }) }).catch(() => {});
 
