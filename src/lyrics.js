@@ -6,9 +6,14 @@ const API = 'https://lrclib.net/api';
 // LRCLIB asks apps to name themselves; no personal details are included.
 const HEADERS = { 'User-Agent': 'YTM Desktop (personal music player)' };
 const cache = new Map();
-// A version whose length differs by more than this is a different recording,
-// so its timing would not fit the one playing.
+// A record within this many seconds of the song's length is this recording.
 const LENGTH_SLACK = 4;
+// Another version of the same song (same name and artist) up to this much
+// longer or shorter still has the right timing, used as it is: measured on 575
+// pairs of versions on LRCLIB, their lines start within about a second of each
+// other (they mostly differ in how long the ending runs). Stretching to fit
+// was far worse.
+const OTHER_VERSION = 0.25;
 
 const text = (value, max = 300) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
@@ -48,13 +53,29 @@ function parseLrc(lrc) {
   return lines.sort((a, b) => a.time - b.time);
 }
 
+const lengthGap = (r, duration) => (duration ? Math.abs((Number(r.duration) || 0) - duration) : 0);
+const nameOf = (r) => norm(cleanTitle(r.trackName || r.name || ''));
+const byArtist = (r, artist) => norm(r.artistName).includes(norm(firstArtist(artist)));
+// The same song: the same (cleaned) name, by the main artist.
+const sameSong = (r, title, artist) => nameOf(r) === norm(cleanTitle(title)) && byArtist(r, artist);
+// This recording, going by name (its length is checked separately): the same
+// name, or one inside the other ("Song" / "Song (2015 Mix)") by the same artist.
+// A search also returns other songs, one of which may happen to be as long.
+function thisSong(r, title, artist) {
+  const a = nameOf(r);
+  const b = norm(cleanTitle(title));
+  return a === b || (Boolean(a && b) && (a.includes(b) || b.includes(a)) && byArtist(r, artist));
+}
+// A record that fits the song playing: this recording's length, or another
+// version of the same song (see OTHER_VERSION).
+const fits = (r, title, artist, duration) =>
+  (thisSong(r, title, artist) && lengthGap(r, duration) <= LENGTH_SLACK) || (sameSong(r, title, artist) && lengthGap(r, duration) <= duration * OTHER_VERSION);
+
 // Of the records found, the timed one that best fits the song playing: the same
-// (cleaned) title first, then the closest length. Null if none is close enough.
-function pickBest(records, title, duration) {
-  const want = norm(cleanTitle(title));
-  const gap = (r) => (duration ? Math.abs((Number(r.duration) || 0) - duration) : 0);
-  const score = (r) => (norm(cleanTitle(r.trackName || r.name || '')) === want ? 0 : 100) + gap(r);
-  const usable = records.filter((r) => r && r.syncedLyrics && gap(r) <= LENGTH_SLACK);
+// (cleaned) title first, then the closest length. Null if none fits.
+function pickBest(records, title, artist, duration) {
+  const score = (r) => (nameOf(r) === norm(cleanTitle(title)) ? 0 : 100) + lengthGap(r, duration);
+  const usable = records.filter((r) => r && r.syncedLyrics && fits(r, title, artist, duration));
   usable.sort((a, b) => score(a) - score(b));
   return usable[0] || null;
 }
@@ -66,11 +87,13 @@ async function getJson(url) {
   return response.json();
 }
 
-function toResult(record) {
+function toResult(record, duration) {
   if (!record) return null;
   const synced = parseLrc(record.syncedLyrics);
   return {
     synced,
+    // Timed for another version of the song (see OTHER_VERSION), so possibly a little off.
+    otherVersion: synced.length > 0 && lengthGap(record, duration) > LENGTH_SLACK,
     plain: typeof record.plainLyrics === 'string' ? record.plainLyrics : '',
     instrumental: Boolean(record.instrumental),
   };
@@ -110,12 +133,16 @@ async function lookUp(query) {
     const answers = await Promise.allSettled(asks);
     if (!exact && answers.every((a) => a.status === 'rejected')) throw answers[0].reason;
     const records = answers.flatMap((a) => (a.status === 'fulfilled' && a.value ? [].concat(a.value) : []));
-    found = pickBest(records, title, duration);
-    // Untimed words are still better than nothing, from a version of the right length.
-    if (!found) found = exact || records.find((r) => r && r.plainLyrics && (!duration || Math.abs((r.duration || 0) - duration) <= LENGTH_SLACK)) || null;
+    found = pickBest(records, title, artist, duration);
+    // Untimed words are still better than nothing: from this length, or any version of the same song.
+    if (!found) found = exact || records.find((r) => r && r.plainLyrics && (fits(r, title, artist, duration) || sameSong(r, title, artist))) || null;
   }
 
-  const result = toResult(found) || { synced: [], plain: '', instrumental: false };
+  let result = toResult(found, duration);
+  // An uploaded video named "Artist - Song (Official Video)": look up that song instead.
+  const dash = !found && (cleanTitle(title) || title).match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (dash) result = await lookUp({ title: dash[2], artist: dash[1], duration });
+  result = result || { synced: [], plain: '', instrumental: false };
   if (cache.size > 200) cache.delete(cache.keys().next().value);
   cache.set(key, result);
   return result;

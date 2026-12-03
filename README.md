@@ -69,8 +69,12 @@ Always on:
 - **Lyrics**: open the Lyrics tab on the now-playing page. With timed lyrics
   from LRCLIB (https://lrclib.net) the line being sung lights up in your accent
   colour and the lines glide along with the song; click a line to jump there,
-  scroll to look around. Songs without timing show the same large text, from
-  LRCLIB or YouTube Music, scrolling along with the song at an estimated pace.
+  scroll to look around. When LRCLIB only has timing for another version of the
+  song (a different length, like a radio edit), that timing is used: it is
+  usually within a second. Songs without any timing show the same large text,
+  from LRCLIB or YouTube Music, scrolling along with the song at an estimated
+  pace. Uploaded videos named "Artist - Song (Official Video)" are looked up as
+  that song.
   Between songs the view stays put while the next lyrics load, and a song with
   no lyrics at all switches the tab to Up next. Only the song title, artist,
   album and length are sent to LRCLIB.

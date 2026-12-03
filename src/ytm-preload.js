@@ -1016,7 +1016,7 @@ async function loadLyrics(track) {
   if (result && Array.isArray(result.synced) && result.synced.length > 2) {
     lyricState.lines = result.synced;
     lyricState.status = 'ready';
-    lyricState.source = 'Synced lyrics from LRCLIB';
+    lyricState.source = result.otherVersion ? 'Synced lyrics from LRCLIB · timed for another version of this song, so they may be a little off' : 'Synced lyrics from LRCLIB';
     if (lyricState.list) fillLines();
   } else if (result && result.plain && result.plain.trim()) {
     lyricState.lines = plainLines(result.plain);
