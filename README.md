@@ -33,6 +33,10 @@ Double-click **YTM Desktop** on the desktop (or find it in the Start menu).
 - **Album button**: opens the full album of the song that is playing. It is
   greyed out when the track has no album.
 - Keyboard media keys (play/pause, next, previous) work while music is loaded.
+- YouTube Music sometimes starts with its newer bottom bar instead (a thin
+  line along its top in place of the seek bar under the buttons). Your colors,
+  the Album button, the spectrum seek bar, the CD case and the media keys work
+  with both.
 
 ## Change the colors
 
@@ -111,6 +115,7 @@ Node.js is bundled in `.tools\node` (not installed system-wide). From this folde
 .tools\node\node.exe test\case-stays.js   CD case stays through page changes
 .tools\node\node.exe test\lyrics.js       lyrics
 .tools\node\node.exe test\seek-viz.js     spectrum seek bar
+.tools\node\node.exe test\newer-bar.js    YouTube Music's newer bottom bar (the first run may need several starts to get it)
 .tools\node\node.exe test\lyrics-lookup.js  lyrics name matching (no app needed)
 .tools\node\node.exe test\signin.js       every sign-in button
 .tools\node\node.exe test\packaged.js     the built app in dist\win-unpacked starts

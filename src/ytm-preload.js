@@ -18,6 +18,13 @@ function safely(fn) {
   }
 }
 
+// YouTube Music has two player bar designs and tries the newer one out on some
+// starts: the classic ytmusic-player-bar, and ytmusic-miniplayer. Each part the
+// app uses is looked up in both.
+const BAR = 'ytmusic-player-bar, ytmusic-miniplayer';
+const BAR_TITLE = 'ytmusic-player-bar .title, ytmusic-miniplayer .ytmusicTrackInfoTitle';
+const BAR_BYLINE = 'ytmusic-player-bar .byline, ytmusic-miniplayer .ytmusicTrackInfoByline';
+
 const BUTTON_ID = 'ytmd-album-button';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -27,6 +34,15 @@ function albumLink() {
     const href = link.getAttribute('href') || '';
     // Album pages are "browse/MPRE..." ; artists are "channel/...".
     if (/browse\/MPRE/.test(href)) return link;
+  }
+  // The newer bar reads "Artist • Album • Year" with links that have no
+  // address: the album is the link right after the first dot.
+  const item = document.querySelector('ytmusic-miniplayer .ytmusicTrackInfoBylineItem');
+  for (const link of item ? item.querySelectorAll('a') : []) {
+    const before = document.createRange();
+    before.setStart(item, 0);
+    before.setEndBefore(link);
+    if ((before.toString().match(/•/g) || []).length === 1) return link;
   }
   return null;
 }
@@ -62,7 +78,7 @@ function albumTarget() {
 }
 
 function hasTrack() {
-  const title = document.querySelector('ytmusic-player-bar .title');
+  const title = document.querySelector(BAR_TITLE);
   return Boolean(title && title.textContent.trim());
 }
 
@@ -97,12 +113,12 @@ function buildButton() {
 }
 
 function sync() {
-  const bar = document.querySelector('ytmusic-player-bar');
+  const bar = document.querySelector(BAR);
   if (!bar) return;
   // At some widths the page keeps two copies of the title block and hides one;
   // the button goes right after whichever one is showing.
   // (At those widths there can even be two player bars, so search them all.)
-  const blocks = [...document.querySelectorAll('ytmusic-player-bar .content-info-wrapper')];
+  const blocks = [...document.querySelectorAll('ytmusic-player-bar .content-info-wrapper, ytmusic-miniplayer .ytmusicTrackInfoContentInfoWrapper')];
   const info = blocks.find((block) => block.getBoundingClientRect().width > 0) || blocks[0];
   if (!info) return;
 
@@ -152,7 +168,7 @@ function currentArt() {
   } catch {
     /* no media info yet */
   }
-  const small = document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img, ytmusic-player-bar img.image');
+  const small = document.querySelector('ytmusic-player-bar .thumbnail-image-wrapper img, ytmusic-player-bar img.image, ytmusic-miniplayer img.ytmusicTrackInfoThumbnail');
   add(small && small.src && small.src.replace(/=w\d+-h\d+/, '=w544-h544'));
   add(small && small.src);
   const queue = document.querySelector('ytmusic-player-queue-item[selected] img');
@@ -253,7 +269,8 @@ function buildCase() {
     if (spin.moved < 5 && !host.classList.contains('on-page')) {
       // A plain click (no drag) opens the full player, like the normal mini picture.
       spin.speed = CASE_SPIN;
-      const toggle = document.querySelector('ytmusic-player-bar .toggle-player-page-button');
+      // (In the newer bar a click on its picture does it.)
+      const toggle = document.querySelector('ytmusic-player-bar .toggle-player-page-button, ytmusic-miniplayer .ytmusicTrackInfoThumbnail');
       if (toggle) (toggle.querySelector('button') || toggle).click();
     }
   };
@@ -469,8 +486,8 @@ function syncCase() {
     for (const img of host.querySelectorAll('img')) {
       if (pick && img.src !== pick) img.src = pick;
     }
-    const title = document.querySelector('ytmusic-player-bar .title');
-    const byline = document.querySelector('ytmusic-player-bar .byline');
+    const title = document.querySelector(BAR_TITLE);
+    const byline = document.querySelector(BAR_BYLINE);
     const titleText = title ? title.textContent.trim() : '';
     const bylineText = byline ? byline.textContent.trim() : '';
     const b = host.querySelector('.back b');
@@ -617,10 +634,11 @@ async function connectAudio(media) {
   }
 }
 
-// The seek bar that is showing (at some widths the page keeps two player bars).
+// The seek bar that is showing (at some widths the page keeps two player bars;
+// in the newer bar it is a plain slider along the top, see the stylesheet).
 function vizTarget() {
-  for (const bar of document.querySelectorAll('ytmusic-player-bar')) {
-    const track = bar.querySelector('#progress-bar #sliderBar');
+  for (const bar of document.querySelectorAll(BAR)) {
+    const track = bar.querySelector('#progress-bar #sliderBar, .ytMusicMiniPlayerProgressBar');
     if (track && track.getClientRects().length && track.getBoundingClientRect().width > 40) return { bar, track };
   }
   return null;
@@ -1152,7 +1170,7 @@ function start() {
   // Watch only the player bar (title, artist and album links live there); the
   // rest of the page changes constantly and is not needed.
   const watchBar = () => {
-    const bar = document.querySelector('ytmusic-player-bar');
+    const bar = document.querySelector(BAR);
     if (!bar) return false;
     new MutationObserver(scheduleSync).observe(bar, {
       childList: true,

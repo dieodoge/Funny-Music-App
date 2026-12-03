@@ -55,9 +55,10 @@ const waitForMusic = (ytm, timeout = 120000) =>
 
 // Starts the app on a fresh profile test/out/profile-<name> with the given saved
 // settings, gives YouTube Music time to load, and reports a page crash if one happens.
-async function startApp(name, settings) {
+// With { keep: true } the profile's earlier visits are kept (only the settings are new).
+async function startApp(name, settings, { keep = false } = {}) {
   const profile = path.join(__dirname, 'out', `profile-${name}`);
-  fs.rmSync(profile, { recursive: true, force: true });
+  if (!keep) fs.rmSync(profile, { recursive: true, force: true });
   fs.mkdirSync(profile, { recursive: true });
   if (settings) fs.writeFileSync(path.join(profile, 'ytm-desktop.json'), JSON.stringify(settings));
   const app = await electron.launch({ args: [path.join(__dirname, '..')], env: { ...process.env, YTM_TEST: '1', YTM_USER_DATA: profile } });

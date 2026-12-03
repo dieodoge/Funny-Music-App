@@ -473,6 +473,67 @@ ytmusic-player-bar #right-controls {
   padding-right: 8px;
 }
 
+/* ---------- the newer player bar (YouTube Music tries it out on some starts) ----------
+   Its layout already matches the one above: track left, controls centred,
+   extras right, with a thin seek line along its top edge. Only the colours
+   need to be the app's (it ignores most of the page's colour variables). */
+
+ytmusic-miniplayer {
+  color: var(--app-muted) !important;
+}
+
+ytmusic-miniplayer .ytmusicTrackInfoTitle {
+  color: var(--app-text) !important;
+}
+
+ytmusic-miniplayer .ytmusicTrackInfoByline,
+ytmusic-miniplayer .ytMusicMiniPlayerTimeInfo {
+  color: var(--app-muted) !important;
+}
+
+ytmusic-miniplayer .ytmusicTrackInfoThumbnail {
+  border-radius: 6px !important;
+}
+
+/* The title block hugs its text, so the Album button sits right after it. */
+ytmusic-miniplayer .ytmusicTrackInfoContentInfoWrapper {
+  width: auto !important;
+}
+
+ytmusic-miniplayer .ytmusicPlayerControlsControlButton button,
+ytmusic-miniplayer .ytMusicMiniPlayerRightSection button {
+  color: var(--app-muted) !important;
+}
+
+ytmusic-miniplayer .ytmusicPlayerControlsControlButton button:hover,
+ytmusic-miniplayer .ytMusicMiniPlayerRightSection button:hover {
+  color: var(--app-text) !important;
+}
+
+ytmusic-miniplayer .ytSpecButtonShapeNextTonal {
+  background: color-mix(in srgb, var(--app-text) 9%, transparent) !important;
+}
+
+/* Play / pause: the accent circle, as in the classic bar. */
+ytmusic-miniplayer .ytmusicPlayerControlsControlButton.ytmusicPlayerControlsPlayPauseButton button,
+ytmusic-miniplayer .ytmusicPlayerControlsControlButton.ytmusicPlayerControlsPlayPauseButton button:hover {
+  background: var(--app-accent) !important;
+  color: var(--app-on-accent) !important;
+}
+
+/* The seek line: the accent for the part played, faint text colour for the rest
+   (it is painted from these variables, normally YouTube red). */
+ytmusic-miniplayer .ytMusicMiniPlayerProgressBar {
+  --yt-sys-color-baseline--static-brand-red: var(--app-accent) !important;
+  --yt-sys-color-baseline--static-magenta: var(--app-accent) !important;
+  --yt-sys-color-baseline--mono-tonal-hover: color-mix(in srgb, var(--app-text) 24%, transparent) !important;
+  --yt-sys-color-baseline--ten-percent-layer: color-mix(in srgb, var(--app-text) 12%, transparent) !important;
+}
+
+ytmusic-miniplayer .ytMusicMiniPlayerProgressBar::-webkit-slider-thumb {
+  background-color: var(--app-accent) !important;
+}
+
 /* ---------- "View full album" button (added by this app) ---------- */
 
 #ytmd-album-button {
@@ -1362,4 +1423,25 @@ html[ytmd-viz] ytmusic-player-bar #progress-bar #secondaryProgress {
 
 html[ytmd-viz] ytmusic-player-bar #progress-bar .slider-knob-inner {
   box-shadow: 0 0 8px color-mix(in srgb, var(--app-accent) 70%, transparent);
+}
+
+/* The newer bar's seek line runs along its top edge, over the page. With the
+   spectrum on it becomes a strip just inside the top of the bar instead, as
+   tall as the spectrum, so a click anywhere on the spectrum still seeks; the
+   page's own line steps aside and its dot stays as the playhead. */
+html[ytmd-viz] ytmusic-miniplayer .ytMusicMiniPlayerProgressBarWrapper {
+  transform: none !important;
+  top: 1px !important;
+  left: 16px !important;
+  width: calc(100% - 32px) !important;
+}
+
+html[ytmd-viz] ytmusic-miniplayer .ytMusicMiniPlayerProgressBar {
+  height: 20px !important;
+  background: transparent !important;
+}
+
+html[ytmd-viz] ytmusic-miniplayer .ytMusicMiniPlayerProgressBar::-webkit-slider-thumb {
+  margin-top: 4px !important;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--app-accent) 70%, transparent) !important;
 }

@@ -443,16 +443,17 @@ app.on('second-instance', () => {
 // Keyboard media keys press the page's own player buttons. The click runs as
 // a user gesture; without that the browser engine may refuse to start playback.
 function registerMediaKeys() {
+  // The button in the classic player bar, and in the newer one YouTube Music tries out.
   const keys = {
-    MediaPlayPause: '#play-pause-button',
-    MediaNextTrack: '.next-button',
-    MediaPreviousTrack: '.previous-button',
+    MediaPlayPause: ['#play-pause-button', '.ytmusicPlayerControlsPlayPauseButton'],
+    MediaNextTrack: ['.next-button', '.ytmusicPlayerControlsNextButton'],
+    MediaPreviousTrack: ['.previous-button', '.ytmusicPlayerControlsPreviousButton'],
   };
-  for (const [key, selector] of Object.entries(keys)) {
+  for (const [key, [classic, newer]] of Object.entries(keys)) {
     const ok = globalShortcut.register(key, () => {
       if (!view || !isMusicPage(view.webContents)) return;
       const code =
-        `(() => { const host = document.querySelector('ytmusic-player-bar ${selector}');` +
+        `(() => { const host = document.querySelector('ytmusic-player-bar ${classic}, ytmusic-miniplayer ${newer}');` +
         ` if (host) (host.querySelector('button') || host).click(); })()`;
       view.webContents.executeJavaScript(code, true).catch(() => {});
     });
