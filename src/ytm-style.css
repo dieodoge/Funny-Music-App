@@ -1036,6 +1036,24 @@ ytmusic-player-page tp-yt-paper-tabs #selectionBar {
   background: var(--app-accent) !important;
 }
 
+/* The page paints tab labels white whatever the colours (here and in the
+   "Save to playlist" dialog): the app's text colour instead, fainter for the
+   tabs not chosen, so they read on light themes too. */
+ytmusic-player-page tp-yt-paper-tab,
+ytmusic-playlist-form tp-yt-paper-tab {
+  color: var(--app-muted) !important;
+  --paper-tab-ink: var(--app-text) !important;
+}
+
+ytmusic-player-page tp-yt-paper-tab.iron-selected,
+ytmusic-playlist-form tp-yt-paper-tab.iron-selected {
+  color: var(--app-text) !important;
+}
+
+ytmusic-player-page tp-yt-paper-tab[disabled] {
+  color: color-mix(in srgb, var(--app-text) 30%, transparent) !important;
+}
+
 ytmusic-tab-renderer[ytmd-synced] {
   overflow: hidden !important;
 }

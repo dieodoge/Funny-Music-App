@@ -20,6 +20,12 @@ const { check, finish } = report();
   check('The current line follows the song', n1.idx !== null && n2.idx !== null && Number(n2.idx) > Number(n1.idx), n1.t + 's line ' + n1.idx + ' -> ' + n2.t + 's line ' + n2.idx);
   check('The current line is kept near the middle', n2.y > 150 && n2.y < 560, 'at ' + n2.y + 'px');
   check('The current line uses the accent colour', await until(() => ytm.evaluate(() => (() => { const probe = document.createElement('i'); probe.style.color = 'var(--app-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(document.querySelector('#ytmd-lyrics .line.now')).color === accent; })()), 3000));
+  const tabColours = await ytm.evaluate(() => {
+    const colour = (v) => { const probe = document.createElement('i'); probe.style.color = v; document.body.append(probe); const c = getComputedStyle(probe).color; probe.remove(); return c; };
+    const tabs = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')];
+    return { text: colour('var(--app-text)'), muted: colour('var(--app-muted)'), chosen: getComputedStyle(tabs.find((t) => t.classList.contains('iron-selected'))).color, others: [...new Set(tabs.filter((t) => !t.classList.contains('iron-selected')).map((t) => getComputedStyle(t).color))] };
+  });
+  check('The tab labels are in your text colours (readable on this light preset)', tabColours.chosen === tabColours.text && tabColours.others.every((c) => c === tabColours.muted), JSON.stringify(tabColours));
   await require('./screen-grab')(app, path.join(__dirname, 'out', '16-lyrics.png'));
   const target = await ytm.evaluate(() => { const rows = document.querySelectorAll('#ytmd-lyrics .line'); const r = rows[Math.min(rows.length - 1, 25)]; return { time: Number(r.dataset.time), idx: r.dataset.index }; });
   await ytm.evaluate((i) => document.querySelectorAll('#ytmd-lyrics .line')[Number(i)].click(), target.idx);
