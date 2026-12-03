@@ -567,6 +567,7 @@ const viz = {
   level: 0,
   last: 0,
   frame: 0,
+  idle: 0, // the slow check while paused and still
   colors: { accent: '#8b7cf6', text: '#f2f2f7' },
   colorsAt: 0,
 };
@@ -600,6 +601,15 @@ async function connectAudio(media) {
     viz.analyser = analyser;
     viz.data = new Uint8Array(analyser.frequencyBinCount);
     viz.media = media;
+    // A jump or a restart while paused shows at once, not at the next slow check.
+    const wake = () => {
+      if (!viz.idle) return;
+      clearTimeout(viz.idle);
+      viz.idle = 0;
+      viz.frame = requestAnimationFrame(drawViz);
+    };
+    media.addEventListener('seeking', wake);
+    media.addEventListener('play', wake);
   } catch {
     /* left as it was: the plain seek bar */
   } finally {
@@ -704,7 +714,14 @@ function drawViz(now) {
   root.setAttribute('ytmd-viz', '');
   // Every frame while anything is still moving; once paused and settled, only now and then.
   const moving = !media.paused || viz.bars.some((h) => h > 0.01);
-  viz.frame = moving ? requestAnimationFrame(drawViz) : setTimeout(() => requestAnimationFrame(drawViz), 400);
+  if (moving) {
+    viz.frame = requestAnimationFrame(drawViz);
+  } else {
+    viz.frame = viz.idle = setTimeout(() => {
+      viz.idle = 0;
+      viz.frame = requestAnimationFrame(drawViz);
+    }, 400);
+  }
 }
 
 function paintViz(g, W, H, dpr, media, count) {

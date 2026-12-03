@@ -13,6 +13,15 @@ const { check, finish } = report();
 
   await require('./pick-song')(ytm);
   await waitForMusic(ytm);
+  // (Some starts show no seek bar for a while: YouTube Music tries out both.)
+  const classic = await until(() => ytm.evaluate(() => [...document.querySelectorAll('ytmusic-player-bar #progress-bar #sliderBar')].some((t) => t.getClientRects().length)), 60000);
+  if (!classic) {
+    // YouTube Music sometimes starts with its newer player design, which the spectrum does not draw on yet.
+    const newDesign = await ytm.evaluate(() => Boolean(document.querySelector('.ytMusicMiniPlayerProgressBar')));
+    check('A seek bar to draw on', false, newDesign ? "YouTube Music started with its newer player design (no classic seek bar); run again" : 'no seek bar at all');
+    await app.close().catch(() => {});
+    finish();
+  }
 
   const state = () =>
     ytm.evaluate(() => {
@@ -139,6 +148,7 @@ const { check, finish } = report();
   await shell.click('#toggle-seek-viz');
   await until(async () => (await state()).on, 15000);
   await shell.click('#btn-drawer-close');
+  await sleep(800); // the page glides back to full width first
   // Clicking still seeks.
   const box = await ytm.evaluate(() => {
     const t = [...document.querySelectorAll('ytmusic-player-bar #progress-bar #sliderBar')].find((e) => e.getClientRects().length);
@@ -147,7 +157,32 @@ const { check, finish } = report();
   });
   await ytm.mouse.click(box.x, box.y);
   const seek = await until(() => ytm.evaluate(() => { const v = document.querySelector('ytmusic-player video'); return Math.abs(v.currentTime / v.duration - 0.5) < 0.06 ? Math.round((v.currentTime / v.duration) * 100) : null; }), 5000);
-  check('Clicking the spectrum still jumps to that point', Boolean(seek), seek ? `${seek}% through the song` : 'did not seek');
+  const went = seek || (await ytm.evaluate(() => { const v = document.querySelector('ytmusic-player video'); return `went to ${Math.round((v.currentTime / v.duration) * 100)}% (${v.currentTime.toFixed(1)} of ${v.duration.toFixed(1)}s${v.paused ? ', paused' : ''})`; }));
+  check('Clicking the spectrum still jumps to that point', Boolean(seek), seek ? `${seek}% through the song` : went);
+
+  // Paused, with the bars settled: a click elsewhere moves the lit part at once.
+  await ytm.evaluate(() => document.querySelector('ytmusic-player video').pause());
+  await sleep(2500);
+  const p20 = await ytm.evaluate(() => { const r = document.getElementById('ytmd-viz').getBoundingClientRect(); return { x: r.x + r.width * 0.2, y: r.y + r.height / 2 }; });
+  await ytm.mouse.click(p20.x, p20.y);
+  await sleep(100);
+  const edge = await ytm.evaluate(() => {
+    const c = document.getElementById('ytmd-viz');
+    const r = c.getBoundingClientRect();
+    const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--app-accent)';
+    document.body.append(probe);
+    const [ar, ag, ab] = getComputedStyle(probe).color.match(/\d+/g).map(Number);
+    probe.remove();
+    let lit = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] > 120 && Math.abs(px[i] - ar) + Math.abs(px[i + 1] - ag) + Math.abs(px[i + 2] - ab) < 40) lit = Math.max(lit, ((i / 4) % c.width) + 1);
+    }
+    const v = document.querySelector('ytmusic-player video');
+    return { lit: Math.round((lit * r.width) / c.width), at: Math.round((v.currentTime / v.duration) * r.width), paused: v.paused };
+  });
+  check('Paused, a click elsewhere moves the lit part at once', edge.paused && Math.abs(edge.lit - edge.at) <= 8, `lit part ends at ${edge.lit}px, the song is at ${edge.at}px, 0.1 s after the click`);
 
   await sleep(800);
   check('The choice is remembered', JSON.parse(fs.readFileSync(path.join(profile, 'ytm-desktop.json'), 'utf8')).seekViz === true);
