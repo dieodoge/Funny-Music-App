@@ -524,8 +524,8 @@ ipcMain.on('sleep:set', (_event, minutes) => {
 });
 
 // The Discord app the status shows as ("Listening to <its name>"): its Application
-// ID from discord.com/developers. Empty: no Discord status.
-const DISCORD_APP_ID = '';
+// ID from discord.com/developers.
+const DISCORD_APP_ID = '1578210667821793354';
 const discord = presence(DISCORD_APP_ID);
 const updateDiscord = () => discord.show(store.discord && player.playing ? player.track : null);
 
