@@ -63,8 +63,9 @@ In the colors panel, under **Style**:
   full player.
 - **Spectrum seek bar**: the song's progress bar becomes a soft, glowing live
   spectrum of the music. Bars along its whole length (low notes on the left,
-  high notes on the right) rise and fall smoothly with the sound; the part
-  already played glows in your accent colour. The sound is read live as it
+  high notes on the right) rise and fall smoothly with the sound; the whole line
+  glows in your accent colour, and the seek ball, a darker shade, shows where the
+  song is. The sound is read live as it
   plays; nothing is downloaded, saved or sent. Clicking and dragging the bar
   still seeks.
 - **CD animation**: how the CD moves by itself, from a dropdown: Spin, Sway,
@@ -84,8 +85,9 @@ Always on:
 
 - **3D CD on the now-playing page**: for songs, the album cover is replaced by
   a large spinning 3D CD case you can drag. The **CD / Cover** switch on its
-  corner (it fades away until you move the mouse over the CD) flips back to the
-  plain cover; the choice is remembered.
+  corner flips back to the plain cover; the choice is remembered. It and YouTube
+  Music's own **Song / Video** switch share one look in your colours, and both
+  fade away until you move the mouse over the picture.
 - **Lyrics**: open the Lyrics tab on the now-playing page. With timed lyrics
   from LRCLIB (https://lrclib.net) the line being sung lights up in your accent
   colour and the lines glide along with the song; click a line to jump there,

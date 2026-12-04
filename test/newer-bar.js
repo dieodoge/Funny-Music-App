@@ -4,7 +4,7 @@
 // several), then reuses that profile. Run with:  node test/newer-bar.js
 const path = require('path');
 const fs = require('fs');
-const { sleep, until, report, startApp, waitForMusic } = require('./helpers');
+const { sleep, until, report, startApp, waitForMusic, vizGlow } = require('./helpers');
 
 const { check, finish } = report();
 const settings = { seekViz: true, case3d: true, colors: { accent: '#c2185b', background: '#fbe8ee', text: '#3a1424' }, window: { x: 60, y: 40, width: 1240, height: 820 } };
@@ -77,26 +77,10 @@ const colorOf = (ytm, value) =>
     return { inside: r.top >= bar.top - 1 && r.bottom <= bar.bottom, overLine: Math.abs(r.left - line.left) <= 1 && Math.abs(r.width - line.width) <= 1 && line.top >= r.top && line.bottom <= r.bottom + 1, level: c.dataset.level, line: Math.round(line.height) };
   }), 15000);
   check('The spectrum moves along the top of the bar, inside it', Boolean(viz) && viz.inside && viz.overLine, JSON.stringify(viz));
-  const painted = await ytm.evaluate(() => {
-    const c = document.getElementById('ytmd-viz');
-    const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-    const v = document.querySelector('ytmusic-player video');
-    const playhead = (v.currentTime / v.duration) * c.width;
-    const probe = document.createElement('i');
-    probe.style.color = 'var(--app-accent)';
-    document.body.append(probe);
-    const [ar, ag, ab] = getComputedStyle(probe).color.match(/\d+/g).map(Number);
-    probe.remove();
-    let before = 0;
-    let after = 0;
-    for (let i = 0; i < px.length; i += 4) {
-      if (px[i + 3] < 120 || Math.abs(px[i] - ar) + Math.abs(px[i + 1] - ag) + Math.abs(px[i + 2] - ab) >= 40) continue;
-      if ((i / 4) % c.width < playhead + 6) before++;
-      else after++;
-    }
-    return { before, after };
-  });
-  check('Only the part already played is lit', painted.before > 0 && painted.after === 0, `${painted.before} lit pixels before the playhead, ${painted.after} after`);
+  const glow = await vizGlow(ytm);
+  const sum = (c) => c[0] + c[1] + c[2];
+  check('The whole line glows in the accent colour', glow.halves.every((n) => n > 0), `${glow.halves.join(' / ')} lit pixels in the left / right half`);
+  check('The seek ball is a darker shade of the accent', sum(glow.ball) < sum(glow.accent) - 30, `ball rgb(${glow.ball.join(', ')}), accent rgb(${glow.accent.join(', ')})`);
   await ytm.screenshot({ path: path.join(__dirname, 'out', '22-newer-bar-spectrum.png'), clip: await ytm.evaluate(() => { const b = document.querySelector('ytmusic-miniplayer').getBoundingClientRect(); return { x: b.x, y: b.y - 10, width: b.width, height: b.height + 10 }; }) });
 
   // The Album button opens the album, and the music keeps going.

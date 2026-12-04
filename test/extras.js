@@ -40,7 +40,12 @@ const { check, finish } = report();
   check('Taskbar preview shows previous, pause and next while music plays', playing && playing.ok && playing.tips.join() === 'Previous,Pause,Next', JSON.stringify(playing));
   check('Taskbar icons follow the Windows taskbar colours, not the app colours', playing && playing.iconsMatch && playing.icons.every((w) => w === 16), JSON.stringify(playing && { colour: playing.colour, iconsMatch: playing.iconsMatch }));
 
-  const reported = await app.evaluate(() => globalThis.__player);
+  // During an advert nothing is reported (Discord never shows adverts): wait it out.
+  const reported = (await until(async () => {
+    await ytm.evaluate(skipAdvert);
+    const r = await app.evaluate(() => globalThis.__player);
+    return r && r.track ? r : null;
+  }, 60000)) || (await app.evaluate(() => globalThis.__player));
   const page = await ytm.evaluate(() => { const v = document.querySelector('ytmusic-player video'); const m = navigator.mediaSession.metadata; return { title: m && m.title, artist: m && m.artist, startedAt: Date.now() - v.currentTime * 1000 }; });
   check(
     'The music page tells the app what is playing (for Discord)',

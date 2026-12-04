@@ -69,4 +69,38 @@ async function startApp(name, settings, { keep = false } = {}) {
   return { app, profile, ytm, shell };
 }
 
-module.exports = { sleep, until, report, skipAdvert, waitForMusic, startApp };
+// The spectrum's paint: accent pixels in each half of the line, the seek ball's
+// colour (a darker shade of the accent) and, with the classic bar, its knob's colour.
+function vizGlow(ytm) {
+  return ytm.evaluate(() => {
+    // A CSS colour as the page works it out (color-mix gives "color(srgb ...)"),
+    // then as red, green and blue through a one-pixel canvas.
+    const css = (value) => {
+      const probe = document.createElement('i');
+      probe.style.color = value;
+      document.body.append(probe);
+      const out = getComputedStyle(probe).color;
+      probe.remove();
+      return out;
+    };
+    const dot = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgb = (value) => {
+      dot.clearRect(0, 0, 1, 1);
+      dot.fillStyle = value;
+      dot.fillRect(0, 0, 1, 1);
+      return [...dot.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    };
+    const ballCss = css('var(--ytmd-ball)');
+    const [ar, ag, ab] = rgb(css('var(--app-accent)'));
+    const c = document.getElementById('ytmd-viz');
+    const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const halves = [0, 0];
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] > 120 && Math.abs(px[i] - ar) + Math.abs(px[i + 1] - ag) + Math.abs(px[i + 2] - ab) < 40) halves[(i / 4) % c.width < c.width / 2 ? 0 : 1]++;
+    }
+    const knob = document.querySelector('ytmusic-player-bar #progress-bar .slider-knob-inner');
+    return { halves, accent: [ar, ag, ab], ball: rgb(ballCss), ballCss, knob: knob && getComputedStyle(knob).backgroundColor };
+  });
+}
+
+module.exports = { sleep, until, report, skipAdvert, waitForMusic, startApp, vizGlow };

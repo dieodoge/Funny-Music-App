@@ -410,24 +410,25 @@ function buildPageCdSwitch() {
   return button;
 }
 
-// Shown for a couple of seconds, then it fades; moving the mouse over the CD
-// area (or onto the switch) brings it back.
+// The CD / Cover and Song / Video switches show for a couple of seconds, then
+// fade (html[ytmd-controls-idle]); moving the mouse over the picture brings them back.
 let switchTimer = 0;
-function wakePageCdSwitch(button) {
-  button.classList.remove('idle');
+let pageWasOpen = false;
+function wakeSwitches() {
+  const root = document.documentElement;
+  root.removeAttribute('ytmd-controls-idle');
   clearTimeout(switchTimer);
-  switchTimer = setTimeout(() => button.classList.add('idle'), 2200);
+  switchTimer = setTimeout(() => root.setAttribute('ytmd-controls-idle', ''), 2200);
 }
 
 document.addEventListener(
   'pointermove',
   (event) => {
-    const button = document.getElementById(PAGE_CD_ID);
-    if (!button) return;
+    if (!pageWasOpen) return;
     const area = document.querySelector('ytmusic-player-page #main-panel');
     const r = area && area.getBoundingClientRect();
     if (r && event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom) {
-      wakePageCdSwitch(button);
+      wakeSwitches();
     }
   },
   { passive: true },
@@ -437,6 +438,10 @@ function syncPageCd() {
   const root = document.documentElement;
   const player = document.querySelector('ytmusic-player');
   const pageOpen = Boolean(player && player.getAttribute('player-ui-state') === 'PLAYER_PAGE_OPEN');
+  if (pageOpen !== pageWasOpen) {
+    pageWasOpen = pageOpen;
+    if (pageOpen) wakeSwitches(); // shown each time the page opens, then they fade
+  }
   const image = pageOpen && player.querySelector('#song-image');
   const song = Boolean(image && image.getClientRects().length && !videoAreaShown() && !advertShowing());
   root.toggleAttribute('ytmd-page-cd', song && Boolean(options.pageCd));
@@ -448,7 +453,7 @@ function syncPageCd() {
   }
   if (!button) {
     button = buildPageCdSwitch();
-    wakePageCdSwitch(button);
+    wakeSwitches();
   }
   // Lives beside the 3D case (above it), pinned to the cover's top-left corner.
   if (button.parentElement !== document.body) document.body.append(button);
@@ -581,10 +586,10 @@ function scheduleSync() {
 // The seek bar becomes a live spectrum of the music: soft bars along its whole
 // length, low notes on the left and high notes on the right, every one rising
 // and falling with the sound. Each bar eases up quickly and settles slowly, at
-// the screen's own frame rate, so the line moves smoothly. The part already
-// played glows in the accent colour, the rest is faint. The sound is read live
-// as it plays (nothing is downloaded, saved or sent), and the seek bar still
-// works underneath.
+// the screen's own frame rate, so the line moves smoothly. The whole line glows
+// in the accent colour; the seek bar's own ball, a darker shade, shows where the
+// song is. The sound is read live as it plays (nothing is downloaded, saved or
+// sent), and the seek bar still works underneath.
 
 const VIZ_ID = 'ytmd-viz';
 const VIZ_HEIGHT = 22; // px
@@ -604,7 +609,8 @@ const viz = {
   last: 0,
   frame: 0,
   idle: 0, // the slow check while paused and still
-  colors: { accent: '#8b7cf6', text: '#f2f2f7' },
+  advert: false, // an advert is playing (the spectrum steps aside)
+  accent: '#8b7cf6',
   colorsAt: 0,
 };
 
@@ -637,15 +643,13 @@ async function connectAudio(media) {
     viz.analyser = analyser;
     viz.data = new Uint8Array(analyser.frequencyBinCount);
     viz.media = media;
-    // A jump or a restart while paused shows at once, not at the next slow check.
-    const wake = () => {
+    // Playing again starts the bars at once, not at the next slow check.
+    media.addEventListener('play', () => {
       if (!viz.idle) return;
       clearTimeout(viz.idle);
       viz.idle = 0;
       viz.frame = requestAnimationFrame(drawViz);
-    };
-    media.addEventListener('seeking', wake);
-    media.addEventListener('play', wake);
+    });
   } catch {
     /* left as it was: the plain seek bar */
   } finally {
@@ -708,7 +712,7 @@ function drawViz(now) {
   viz.frame = 0;
   const root = document.documentElement;
   const media = viz.media;
-  const target = options.seekViz && viz.analyser && media && !advertShowing() ? vizTarget() : null;
+  const target = options.seekViz && viz.analyser && media && !viz.advert ? vizTarget() : null;
   if (!target || document.hidden) {
     if (viz.canvas) viz.canvas.hidden = true;
     root.removeAttribute('ytmd-viz');
@@ -718,8 +722,7 @@ function drawViz(now) {
   const dt = Math.min(0.1, (now - (viz.last || now)) / 1000);
   viz.last = now;
   if (now - viz.colorsAt > 1000) {
-    const style = getComputedStyle(root);
-    viz.colors = { accent: style.getPropertyValue('--app-accent').trim() || viz.colors.accent, text: style.getPropertyValue('--app-text').trim() || viz.colors.text };
+    viz.accent = getComputedStyle(root).getPropertyValue('--app-accent').trim() || viz.accent;
     viz.colorsAt = now;
   }
   if (!viz.canvas) {
@@ -743,7 +746,7 @@ function drawViz(now) {
   if (canvas.height !== H) canvas.height = H;
   const count = Math.max(24, Math.min(180, Math.floor(box.width / 4)));
   stepBars(count, dt, !media.paused);
-  paintViz(canvas.getContext('2d'), W, H, dpr, media, count);
+  paintViz(canvas.getContext('2d'), W, H, dpr, count);
   // The current loudness, readable from outside (the tests check the sound gets here).
   const level = viz.level.toFixed(2);
   if (canvas.dataset.level !== level) canvas.dataset.level = level;
@@ -761,26 +764,18 @@ function drawViz(now) {
   }
 }
 
-function paintViz(g, W, H, dpr, media, count) {
+function paintViz(g, W, H, dpr, count) {
   const step = W / count;
   const barW = Math.max(1, step * 0.56);
-  const done = Number.isFinite(media.duration) && media.duration > 0 ? (media.currentTime / media.duration) * W : 0;
   const rest = 2.2 * dpr; // a resting bar is a small rounded dot
-  const played = new Path2D();
-  const ahead = new Path2D();
+  const bars = new Path2D();
   for (let i = 0; i < count; i++) {
     const h = rest + viz.bars[i] * (H - rest);
-    const x = i * step + (step - barW) / 2;
-    (x + barW / 2 < done ? played : ahead).roundRect(x, (H - h) / 2, barW, h, barW / 2);
+    bars.roundRect(i * step + (step - barW) / 2, (H - h) / 2, barW, h, barW / 2);
   }
   g.clearRect(0, 0, W, H);
-  g.globalAlpha = 0.28;
-  g.fillStyle = viz.colors.text;
-  g.fill(ahead);
-  g.globalAlpha = 0.92;
-  g.fillStyle = viz.colors.accent;
-  g.fill(played);
-  g.globalAlpha = 1;
+  g.fillStyle = viz.accent;
+  g.fill(bars);
 }
 
 // Called with the regular checks: connects the analyser once something plays,
@@ -791,6 +786,7 @@ function syncViz() {
     document.documentElement.removeAttribute('ytmd-viz');
     return;
   }
+  viz.advert = advertShowing(); // read here, twice a second, not on every frame
   const media = playerVideo();
   if (media && media !== viz.media && !media.paused) connectAudio(media);
   if (viz.analyser && !viz.frame && !document.hidden) viz.frame = requestAnimationFrame(drawViz);
@@ -817,7 +813,6 @@ const lyricState = {
   manualUntil: 0,
   manualShift: 0,
   pos: 0, // untimed lyrics: the estimated line, with a fraction
-  flowAt: 0, // untimed lyrics: when that estimate was last updated
 };
 
 function currentTrack() {
@@ -856,6 +851,8 @@ function buildLyrics() {
       media.currentTime = Math.max(0, time - 0.05);
       lyricState.manualUntil = 0;
       lyricState.manualShift = 0;
+      clearTimeout(lyricState.frame);
+      tickLyrics(); // lights the clicked line now
     }
   });
   // Scrolling with the mouse looks around; following resumes a few seconds later.
@@ -869,6 +866,11 @@ function buildLyrics() {
     },
     { passive: false },
   );
+  // The panel gliding, the window resizing or lines rewrapping move the rows:
+  // keep the sung line where it belongs instead of waiting for the next line.
+  const resized = new ResizeObserver(() => placeLines(true));
+  resized.observe(host);
+  resized.observe(list);
   lyricState.el = host;
   lyricState.list = list;
   return host;
@@ -898,7 +900,6 @@ function fillLines() {
   lyricState.current = -2;
   lyricState.manualShift = 0;
   lyricState.pos = 0;
-  lyricState.flowAt = 0;
   if (lyricState.status === 'plain') shareLines(lyricState.lines);
   if (lyricState.el) {
     lyricState.el.classList.remove('waiting');
@@ -1006,6 +1007,8 @@ function placeLines(instant) {
   list.style.setProperty('--shift', `${Math.round(shift)}px`);
 }
 
+// Runs only when something is due (the next line, or a few times a second to
+// notice seeks and pauses), not every frame: the stylesheet does the gliding.
 function tickLyrics() {
   lyricState.frame = 0;
   const tab = lyricsTab();
@@ -1013,10 +1016,8 @@ function tickLyrics() {
   const words = lyricState.status === 'ready' || lyricState.status === 'plain';
   if (!tab || !media || document.hidden || !words || !lyricState.el || !lyricState.el.isConnected) return;
   if (lyricState.status === 'plain') {
-    // Untimed: a few times a second is plenty, the stylesheet glides in between.
-    const now = performance.now();
-    if (now - lyricState.flowAt >= 400 && Number.isFinite(media.duration) && media.duration > 0) {
-      lyricState.flowAt = now;
+    // Untimed: a few times a second is plenty.
+    if (Number.isFinite(media.duration) && media.duration > 0) {
       lyricState.pos = flowPosition(media.currentTime, media.duration);
       const rows = lyricState.list.children;
       for (let i = 0; i < rows.length; i++) {
@@ -1028,7 +1029,7 @@ function tickLyrics() {
       }
       placeLines(false);
     }
-    lyricState.frame = requestAnimationFrame(tickLyrics);
+    lyricState.frame = setTimeout(tickLyrics, 400);
     return;
   }
   // A touch early, so the line lights up as it starts being sung.
@@ -1046,7 +1047,9 @@ function tickLyrics() {
   } else if (Date.now() > lyricState.manualUntil && lyricState.manualShift) {
     placeLines(false);
   }
-  lyricState.frame = requestAnimationFrame(tickLyrics);
+  const next = lyricState.lines[index + 1];
+  const due = next && !media.paused ? ((next.time - 0.25 - media.currentTime) / (media.playbackRate || 1)) * 1000 : Infinity;
+  lyricState.frame = setTimeout(tickLyrics, Math.max(0, Math.min(200, due)));
 }
 
 async function loadLyrics(track) {
@@ -1181,7 +1184,7 @@ function syncLyrics() {
   const credit = host.querySelector('.credit');
   const note = waiting ? (advert ? '' : 'Looking for lyrics…') : lyricState.source;
   if (credit.textContent !== note) credit.textContent = note;
-  if (words && !lyricState.frame) lyricState.frame = requestAnimationFrame(tickLyrics);
+  if (words && !lyricState.frame) tickLyrics();
 }
 
 function start() {

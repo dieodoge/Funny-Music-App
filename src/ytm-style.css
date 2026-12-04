@@ -267,10 +267,8 @@ ytmusic-browse-response #background.immersive-background {
   display: none !important;
 }
 
-#nav-bar-background,
 #mini-guide-background,
-#guide-wrapper,
-#player-bar-background {
+#guide-wrapper {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -278,6 +276,8 @@ ytmusic-browse-response #background.immersive-background {
 
 #nav-bar-background {
   background: var(--app-base) !important;
+  border: 0 !important;
+  box-shadow: none !important;
   opacity: 1 !important;
   height: 64px !important;
 }
@@ -343,6 +343,7 @@ html:root {
 
 #player-bar-background {
   background: var(--app-base) !important;
+  border: 0 !important;
   /* Also fills the gap between the panels and the bar, where the page would
      otherwise show through as it scrolls (with nothing playing the bar is just
      below the window, and this fills the gap under the panels instead). */
@@ -735,7 +736,9 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
   /* The whole case is one layer, redrawn whole every frame of the turn, so no
      thin line of old pixels is left where an edge was a frame ago. */
   will-change: transform;
-  z-index: 2147483000;
+  /* Above the now-playing page (2), below the top bar, the player bar (5) and
+     YouTube Music's menus, dialogs and pop-ups (100 and up). */
+  z-index: 3;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -1181,9 +1184,10 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   cursor: pointer;
   transform-origin: left center;
   transform: translateY(var(--shift, 0px)) scale(1);
-  /* Every line glides to its new place a beat after the one before it, so the
-     whole block moves like a gentle wave rather than a jump. */
-  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--d) * 40ms),
+  /* Every line glides to its new place, the ones further from the sung line a
+     little slower, so the whole block moves like a gentle wave rather than a jump.
+     (A delay instead would freeze them for a moment whenever a line comes quickly.) */
+  transition: transform calc(0.7s + var(--d) * 80ms) cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.5s ease, filter 0.5s ease, color 0.5s ease, text-shadow 0.5s ease;
   text-shadow: none !important;
 }
@@ -1334,45 +1338,52 @@ html[ytmd-page-cd] ytmusic-player[player-ui-state='PLAYER_PAGE_OPEN'] #song-imag
   background: radial-gradient(rgba(0, 0, 0, 0.55), transparent 70%);
 }
 
-/* The CD / Cover switch, top-left over the picture. */
+/* The CD / Cover switch, top-left over the picture, and YouTube Music's own
+   Song / Video switch above it: the same dark pill, the chosen side in the accent. */
 #ytmd-page-cd-switch {
   position: fixed;
-  z-index: 2147483001;
+  z-index: 4;
   display: inline-flex;
-  padding: 3px;
   border: 0;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.45);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   cursor: pointer;
   font: 600 12px/1 Roboto, 'Segoe UI', sans-serif;
-  opacity: 0.9;
+}
+
+#ytmd-page-cd-switch,
+ytmusic-av-toggle .av-toggle {
+  padding: 3px !important;
+  border-radius: 999px !important;
+  background: rgba(0, 0, 0, 0.45) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   transition: opacity 0.35s ease;
 }
 
-/* Faded out while the mouse is away from the CD; still there to hover or tab to. */
-#ytmd-page-cd-switch.idle {
+/* Both fade out while the mouse is away from the picture; still there to hover or tab to. */
+html[ytmd-controls-idle] #ytmd-page-cd-switch:not(:hover):not(:focus-visible),
+html[ytmd-controls-idle] ytmusic-av-toggle .av-toggle:not(:hover):not(:focus-within) {
   opacity: 0;
   transition: opacity 0.8s ease;
 }
 
-#ytmd-page-cd-switch:hover,
-#ytmd-page-cd-switch:focus-visible {
-  opacity: 1;
-}
-
 #ytmd-page-cd-switch span {
   padding: 6px 11px;
-  border-radius: 999px;
-  color: rgba(255, 255, 255, 0.75);
-  transition: background 0.25s, color 0.25s;
+}
+
+#ytmd-page-cd-switch span,
+ytmusic-av-toggle .song-button,
+ytmusic-av-toggle .video-button {
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.75) !important;
+  transition: background-color 0.25s, color 0.25s;
 }
 
 #ytmd-page-cd-switch[aria-pressed='true'] span:first-child,
-#ytmd-page-cd-switch[aria-pressed='false'] span:last-child {
-  background: var(--app-accent);
-  color: var(--app-on-accent);
+#ytmd-page-cd-switch[aria-pressed='false'] span:last-child,
+ytmusic-av-toggle [aria-pressed='true'] {
+  background: var(--app-accent) !important;
+  color: var(--app-on-accent) !important;
 }
 
 
@@ -1408,10 +1419,8 @@ ytmusic-player-page #main-panel {
   transition: flex-grow 0.5s cubic-bezier(0.22, 1, 0.36, 1), max-width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Tab labels and the Song / Video switch change colour gently. */
-ytmusic-player-page tp-yt-paper-tab,
-ytmusic-av-toggle .song-button,
-ytmusic-av-toggle .video-button {
+/* Tab labels change colour gently. */
+ytmusic-player-page tp-yt-paper-tab {
   transition: color 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
 }
 
@@ -1464,7 +1473,12 @@ ytmusic-two-row-item-renderer ytmusic-background-overlay-renderer {
   display: none;
 }
 
-/* The plain track steps aside; its knob stays on top as the playhead. */
+/* The plain track steps aside; its ball stays on top as the playhead, a darker
+   shade of the accent so it stands out on the glowing line. */
+html[ytmd-viz] {
+  --ytmd-ball: color-mix(in srgb, var(--app-accent) 68%, #000);
+}
+
 html[ytmd-viz] ytmusic-player-bar #progress-bar {
   z-index: 1;
 }
@@ -1476,6 +1490,8 @@ html[ytmd-viz] ytmusic-player-bar #progress-bar #secondaryProgress {
 }
 
 html[ytmd-viz] ytmusic-player-bar #progress-bar .slider-knob-inner {
+  background: var(--ytmd-ball) !important;
+  border-color: var(--ytmd-ball) !important;
   box-shadow: 0 0 8px color-mix(in srgb, var(--app-accent) 70%, transparent);
 }
 
@@ -1497,5 +1513,6 @@ html[ytmd-viz] ytmusic-miniplayer .ytMusicMiniPlayerProgressBar {
 
 html[ytmd-viz] ytmusic-miniplayer .ytMusicMiniPlayerProgressBar::-webkit-slider-thumb {
   margin-top: 4px !important;
+  background-color: var(--ytmd-ball) !important;
   box-shadow: 0 0 8px color-mix(in srgb, var(--app-accent) 70%, transparent) !important;
 }
