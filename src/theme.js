@@ -173,6 +173,8 @@ html,body{overflow:hidden !important;height:100% !important;}
 ytmusic-app-layout > #content{
   position:fixed !important;left:0 !important;right:0 !important;
   top:64px !important;bottom:calc(var(--ytmd-bottom, var(--app-bar-h)) + var(--app-gap)) !important;
+  /* The newer player bar's layout gives this a fixed height, which would win over the bottom above. */
+  height:auto !important;
   overflow-x:hidden !important;overflow-y:auto !important;overscroll-behavior:contain;
   margin:0 !important;
   /* Cut to the panel's own rounded shape, just inside its border, and let the

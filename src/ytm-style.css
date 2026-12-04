@@ -234,6 +234,13 @@ ytmusic-app::after {
   background: linear-gradient(color-mix(in srgb, var(--app-accent) 14%, var(--app-panel)), var(--app-panel) 340px);
 }
 
+/* With the newer player bar the page scrolls inside its own area, whose 12px
+   scrollbar is always there: the panel stops beside it, as it stops beside the
+   window's scrollbar with the classic bar. */
+ytmusic-app:has(ytmusic-app-layout[is-contained-content-layout-enabled])::after {
+  right: 12px;
+}
+
 /* The page's own full-width dark fade; the panel above replaces it. */
 ytmusic-browse-response .background-gradient {
   background: none !important;
@@ -336,6 +343,10 @@ html:root {
 
 #player-bar-background {
   background: var(--app-base) !important;
+  /* Also fills the gap between the panels and the bar, where the page would
+     otherwise show through as it scrolls (with nothing playing the bar is just
+     below the window, and this fills the gap under the panels instead). */
+  box-shadow: 0 calc(-1 * var(--app-gap)) 0 var(--app-base) !important;
 }
 
 ytmusic-player-bar {
@@ -624,6 +635,16 @@ ytmusic-app-layout[player-page-open] ytmusic-player-page {
 }
 
 /* ---------- mini album art (bottom right while browsing) ---------- */
+
+/* The page puts it 48px from the window's right edge, not counting the 12px
+   scrollbar beside or inside the main panel: it sits as far from the panel's
+   right edge as from its bottom edge (16px) instead, in both player bars.
+   shortcut: assumes the page scrolls (has its scrollbar); on a page too short
+   to scroll it sits 12px further from the edge than from the bottom. */
+ytmusic-player[player-ui-state='MINIPLAYER'] {
+  left: auto !important;
+  right: 28px !important;
+}
 
 @keyframes ytmd-spin {
   to {
@@ -1011,6 +1032,21 @@ ytmusic-guide-renderer ::-webkit-scrollbar {
 
 ytmusic-guide-renderer ::-webkit-scrollbar-thumb {
   border-width: 2px;
+}
+
+/* The page lays the sidebar out from the window edge, but its panel starts 8px
+   in: items, dividers and buttons sit evenly inside the panel instead (the
+   chosen item 4px from each side), with the icons still under the menu button. */
+#guide[opened] ytmusic-guide-section-renderer {
+  padding: 0 0 0 12px !important;
+}
+
+#guide[opened] ytmusic-guide-entry-renderer tp-yt-paper-item {
+  padding-left: 12px !important;
+}
+
+#guide[opened] ytmusic-guide-signin-promo-renderer {
+  padding: 0 12px 0 24px !important;
 }
 
 

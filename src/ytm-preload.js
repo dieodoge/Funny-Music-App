@@ -532,11 +532,15 @@ function syncCase() {
     left = cover.left + cover.width / 2 - size / 2;
     top = cover.top + cover.height / 2 - size / 2;
   } else if (spot && spot.width > 40 && spot.height > 40) {
-    left = spot.left + spot.width / 2 - size / 2;
-    top = spot.top + spot.height / 2 - size / 2;
+    // Centred on the square at the small player's right end (it is wider for
+    // videos), and 10px lower: the visible case is 20px wider than tall, so it
+    // is then as far from the panel's right edge as from its bottom.
+    left = spot.right - spot.height / 2 - size / 2;
+    top = spot.top + spot.height / 2 - size / 2 + 10;
   } else {
-    left = innerWidth - size - 28;
-    top = innerHeight - 88 - size - 22;
+    // Where it sits beside the page's small player (see the stylesheet).
+    left = innerWidth - size - 24;
+    top = innerHeight - 88 - size - 10;
   }
   if (!onPage) {
     left = Math.max(8, Math.min(innerWidth - size - 8, left));

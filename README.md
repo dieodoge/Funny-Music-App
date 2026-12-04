@@ -134,6 +134,7 @@ Node.js is bundled in `.tools\node` (not installed system-wide). From this folde
 .tools\node\node.exe test\newer-bar.js    YouTube Music's newer bottom bar (the first run may need several starts to get it)
 .tools\node\node.exe test\lyrics-lookup.js  lyrics name matching (no app needed)
 .tools\node\node.exe test\extras.js       taskbar buttons, sleep timer, Discord switch, update button
+.tools\node\node.exe test\layout.js       sidebar, panel edges and the corner case line up (add "newbar" for the newer bar)
 .tools\node\node.exe test\discord.js      the Discord status, against a stand-in for Discord (no app needed)
 .tools\node\node.exe test\update.js       automatic updates on a built copy (see the top of the file)
 .tools\node\node.exe test\signin.js       every sign-in button
