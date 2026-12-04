@@ -55,9 +55,10 @@ const waitForMusic = (ytm, timeout = 120000) =>
 
 // Starts the app on a fresh profile test/out/profile-<name> with the given saved
 // settings, gives YouTube Music time to load, and reports a page crash if one happens.
-async function startApp(name, settings) {
+// With { keep: true } the profile's earlier visits are kept (only the settings are new).
+async function startApp(name, settings, { keep = false } = {}) {
   const profile = path.join(__dirname, 'out', `profile-${name}`);
-  fs.rmSync(profile, { recursive: true, force: true });
+  if (!keep) fs.rmSync(profile, { recursive: true, force: true });
   fs.mkdirSync(profile, { recursive: true });
   if (settings) fs.writeFileSync(path.join(profile, 'ytm-desktop.json'), JSON.stringify(settings));
   const app = await electron.launch({ args: [path.join(__dirname, '..')], env: { ...process.env, YTM_TEST: '1', YTM_USER_DATA: profile } });
@@ -68,4 +69,38 @@ async function startApp(name, settings) {
   return { app, profile, ytm, shell };
 }
 
-module.exports = { sleep, until, report, skipAdvert, waitForMusic, startApp };
+// The spectrum's paint: accent pixels in each half of the line, the seek ball's
+// colour (a darker shade of the accent) and, with the classic bar, its knob's colour.
+function vizGlow(ytm) {
+  return ytm.evaluate(() => {
+    // A CSS colour as the page works it out (color-mix gives "color(srgb ...)"),
+    // then as red, green and blue through a one-pixel canvas.
+    const css = (value) => {
+      const probe = document.createElement('i');
+      probe.style.color = value;
+      document.body.append(probe);
+      const out = getComputedStyle(probe).color;
+      probe.remove();
+      return out;
+    };
+    const dot = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgb = (value) => {
+      dot.clearRect(0, 0, 1, 1);
+      dot.fillStyle = value;
+      dot.fillRect(0, 0, 1, 1);
+      return [...dot.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    };
+    const ballCss = css('var(--ytmd-ball)');
+    const [ar, ag, ab] = rgb(css('var(--app-accent)'));
+    const c = document.getElementById('ytmd-viz');
+    const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const halves = [0, 0];
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] > 120 && Math.abs(px[i] - ar) + Math.abs(px[i + 1] - ag) + Math.abs(px[i + 2] - ab) < 40) halves[(i / 4) % c.width < c.width / 2 ? 0 : 1]++;
+    }
+    const knob = document.querySelector('ytmusic-player-bar #progress-bar .slider-knob-inner');
+    return { halves, accent: [ar, ag, ab], ball: rgb(ballCss), ballCss, knob: knob && getComputedStyle(knob).backgroundColor };
+  });
+}
+
+module.exports = { sleep, until, report, skipAdvert, waitForMusic, startApp, vizGlow };

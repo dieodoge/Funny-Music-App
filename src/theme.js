@@ -173,6 +173,8 @@ html,body{overflow:hidden !important;height:100% !important;}
 ytmusic-app-layout > #content{
   position:fixed !important;left:0 !important;right:0 !important;
   top:64px !important;bottom:calc(var(--ytmd-bottom, var(--app-bar-h)) + var(--app-gap)) !important;
+  /* The newer player bar's layout gives this a fixed height, which would win over the bottom above. */
+  height:auto !important;
   overflow-x:hidden !important;overflow-y:auto !important;overscroll-behavior:contain;
   margin:0 !important;
   /* Cut to the panel's own rounded shape, just inside its border, and let the
@@ -193,7 +195,7 @@ ytmusic-tabs{top:0 !important;}
 html ytmusic-tabs.stuck,html ytmusic-search-page.stuck ytmusic-header-renderer,html ytmusic-item-section-renderer.stuck #header{
   background:${frost} !important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
 }
-ytmusic-player-bar{background:transparent !important;}
+ytmusic-player-bar,ytmusic-miniplayer{background:transparent !important;}
 ytmusic-player-page{background:transparent !important;}
 /* The now-playing page sits on top of the browse page; hide what is under it. */
 ytmusic-app-layout[player-page-open] > #content{visibility:hidden !important;}`;

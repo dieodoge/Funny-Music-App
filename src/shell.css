@@ -136,6 +136,30 @@ svg {
   color: var(--app-accent);
 }
 
+/* "Restart to update", shown once a newer version is downloaded */
+.update-btn {
+  height: 26px;
+  margin-right: 6px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.update-btn:hover {
+  filter: brightness(1.1);
+}
+
+.update-btn[hidden] {
+  display: none;
+}
+
 .window-controls {
   display: flex;
   height: 100%;

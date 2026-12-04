@@ -37,6 +37,7 @@
       <div id="page-title" class="drag-fill"></div>
 
       <div class="actions">
+        <button id="btn-update" class="update-btn" hidden>Restart to update</button>
         <button id="btn-settings" class="tb-btn" title="Colors" aria-label="Color settings" aria-expanded="false">
           <svg viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="3" />
@@ -119,6 +120,26 @@
           <span><b>CD color</b><small>For the 3D case and the CD on the now-playing page</small></span>
         </div>
         <div id="cd-styles" class="cd-styles" role="radiogroup" aria-label="CD color"></div>
+      </section>
+
+      <section>
+        <h3>Playback</h3>
+        <label class="color-row switch-row" for="sleep-timer">
+          <span><b>Sleep timer</b><small id="sleep-note">Pauses the music after a while</small></span>
+          <span class="select">
+            <select id="sleep-timer" aria-describedby="sleep-note">
+              <option value="0">Off</option>
+              <option value="15">15 min</option>
+              <option value="30">30 min</option>
+              <option value="45">45 min</option>
+              <option value="60">1 hour</option>
+            </select>
+          </span>
+        </label>
+        <label class="color-row switch-row">
+          <span><b>Show on Discord</b><small>Your Discord profile shows the song you are listening to (with the Discord app open)</small></span>
+          <input id="toggle-discord" type="checkbox" role="switch" />
+        </label>
       </section>
     </aside>
 

@@ -18,6 +18,11 @@ It does not download or copy audio and does not block adverts.
 Each person's sign-in, colors and settings stay on their own PC. To remove the app, use
 Windows Settings > Apps > Installed apps > YTM Desktop > Uninstall.
 
+**Updates come by themselves** (from version 1.10.0 on): the app checks this page
+when it starts and every few hours, downloads a newer version in the background and
+installs it when you close the app. A **Restart to update** button in the top bar
+does it straight away.
+
 ## Start it
 
 Double-click **YTM Desktop** on the desktop (or find it in the Start menu).
@@ -33,6 +38,12 @@ Double-click **YTM Desktop** on the desktop (or find it in the Start menu).
 - **Album button**: opens the full album of the song that is playing. It is
   greyed out when the track has no album.
 - Keyboard media keys (play/pause, next, previous) work while music is loaded.
+- **Taskbar buttons**: hover over the app's taskbar button for previous,
+  play/pause and next under its preview.
+- YouTube Music sometimes starts with its newer bottom bar instead (a thin
+  line along its top in place of the seek bar under the buttons). Your colors,
+  the Album button, the spectrum seek bar, the CD case and the media keys work
+  with both.
 
 ## Change the colors
 
@@ -52,25 +63,40 @@ In the colors panel, under **Style**:
   full player.
 - **Spectrum seek bar**: the song's progress bar becomes a soft, glowing live
   spectrum of the music. Bars along its whole length (low notes on the left,
-  high notes on the right) rise and fall smoothly with the sound; the part
-  already played glows in your accent colour. The sound is read live as it
+  high notes on the right) rise and fall smoothly with the sound; the whole line
+  glows in your accent colour, and the seek ball, a darker shade, shows where the
+  song is. The sound is read live as it
   plays; nothing is downloaded, saved or sent. Clicking and dragging the bar
   still seeks.
 - **CD animation**: how the CD moves by itself, from a dropdown: Spin, Sway,
   Float, Flip, Tumble or Still. You can still drag it to turn it in every one.
 - **CD color**: Smoke, Clear, Accent, Pearl, Midnight or Holo, for both 3D cases.
 
+Under **Playback**:
+
+- **Sleep timer**: pauses the music after 15, 30 or 45 minutes or an hour, and
+  says at what time. Not remembered after the app closes.
+- **Show on Discord** (on by default): while music plays, your Discord profile
+  shows "Listening to" with the song, artist, album picture and a time bar. It
+  goes through the Discord app on your PC (it needs to be open), and is cleared
+  when you pause. Turn it off here, or in Discord's own Activity Privacy settings.
+
 Always on:
 
 - **3D CD on the now-playing page**: for songs, the album cover is replaced by
   a large spinning 3D CD case you can drag. The **CD / Cover** switch on its
-  corner (it fades away until you move the mouse over the CD) flips back to the
-  plain cover; the choice is remembered.
+  corner flips back to the plain cover; the choice is remembered. It and YouTube
+  Music's own **Song / Video** switch share one look in your colours, and both
+  fade away until you move the mouse over the picture.
 - **Lyrics**: open the Lyrics tab on the now-playing page. With timed lyrics
   from LRCLIB (https://lrclib.net) the line being sung lights up in your accent
   colour and the lines glide along with the song; click a line to jump there,
-  scroll to look around. Songs without timing show the same large text, from
-  LRCLIB or YouTube Music, scrolling along with the song at an estimated pace.
+  scroll to look around. When LRCLIB only has timing for another version of the
+  song (a different length, like a radio edit), that timing is used: it is
+  usually within a second. Songs without any timing show the same large text,
+  from LRCLIB or YouTube Music, scrolling along with the song at an estimated
+  pace. Uploaded videos named "Artist - Song (Official Video)" are looked up as
+  that song.
   Between songs the view stays put while the next lyrics load, and a song with
   no lyrics at all switches the tab to Up next. Only the song title, artist,
   album and length are sent to LRCLIB.
@@ -107,7 +133,12 @@ Node.js is bundled in `.tools\node` (not installed system-wide). From this folde
 .tools\node\node.exe test\case-stays.js   CD case stays through page changes
 .tools\node\node.exe test\lyrics.js       lyrics
 .tools\node\node.exe test\seek-viz.js     spectrum seek bar
+.tools\node\node.exe test\newer-bar.js    YouTube Music's newer bottom bar (the first run may need several starts to get it)
 .tools\node\node.exe test\lyrics-lookup.js  lyrics name matching (no app needed)
+.tools\node\node.exe test\extras.js       taskbar buttons, sleep timer, Discord switch, update button
+.tools\node\node.exe test\layout.js       sidebar, panel edges and the corner case line up (add "newbar" for the newer bar)
+.tools\node\node.exe test\discord.js      the Discord status, against a stand-in for Discord (no app needed)
+.tools\node\node.exe test\update.js       automatic updates on a built copy (see the top of the file)
 .tools\node\node.exe test\signin.js       every sign-in button
 .tools\node\node.exe test\packaged.js     the built app in dist\win-unpacked starts
 .tools\node\node.exe scripts\make-icon.js  redraw assets\icon.png and icon.ico
@@ -120,7 +151,13 @@ Code layout: `src/main.js` (window, settings, saving), `src/shell.*` (top bar an
 colors panel), `src/ytm-style.css` (layout and colors applied to the page),
 `src/ytm-preload.js` (everything added to the page: Album button, disc and CD
 cases, lyrics, spectrum seek bar), `src/theme.js` (presets, CD styles and
-animations, colour variables), `src/lyrics.js` (the LRCLIB lookup).
+animations, colour variables), `src/lyrics.js` (the LRCLIB lookup), `src/discord.js`
+(the Discord status). `scripts/make-icon.js` draws the app icon and the taskbar
+button icons in `assets`.
+
+Each GitHub release needs three files from `dist`: the `YTM-Desktop-Setup-<version>.exe`,
+its `.blockmap` and `latest.yml`. Installed copies read `latest.yml` from the latest
+release to find updates; without it they stay on their version.
 
 ## License
 

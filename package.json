@@ -1,7 +1,7 @@
 {
   "name": "ytm-desktop",
   "productName": "YTM Desktop",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Personal desktop window for YouTube Music with a custom layout and colors",
   "main": "src/main.js",
   "author": "dieodoge",
@@ -10,7 +10,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/run.js",
-    "build": "electron-builder --win dir nsis"
+    "build": "electron-builder --win dir nsis --publish never"
   },
   "build": {
     "appId": "local.dieodoge.ytmdesktop",
@@ -37,6 +37,11 @@
       "createStartMenuShortcut": true,
       "shortcutName": "YTM Desktop",
       "artifactName": "YTM-Desktop-Setup-${version}.exe"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "dieodoge",
+      "repo": "Funny-Music-App"
     }
   },
   "devDependencies": {
@@ -47,5 +52,8 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/dieodoge/Funny-Music-App.git"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
