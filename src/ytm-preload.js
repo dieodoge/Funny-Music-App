@@ -151,6 +151,21 @@ function markPlaying() {
   document.documentElement.toggleAttribute('ytmd-playing', Boolean(media && !media.paused && !media.ended));
 }
 
+// Tells the app what is playing, for the taskbar buttons, the sleep timer and the
+// Discord status (see main.js). Sent only when that changes, or the song was moved.
+let reported = { key: '', startedAt: 0 };
+function reportPlayer() {
+  const media = playerVideo();
+  const track = currentTrack(); // null during adverts
+  const playing = Boolean(media && !media.paused && !media.ended);
+  const art = track ? currentArt() : '';
+  const startedAt = track && playing ? Date.now() - media.currentTime * 1000 : 0;
+  const key = JSON.stringify([playing, track, art]);
+  if (key === reported.key && Math.abs(startedAt - reported.startedAt) < 2000) return;
+  reported = { key, startedAt };
+  ipcRenderer.send('player:state', { playing, track: track && { ...track, art, startedAt } });
+}
+
 // The current track's artwork. Depending on the track and the window size the
 // page keeps it in different places, so several are tried; any that failed to
 // load is skipped next time.
@@ -1246,12 +1261,20 @@ function start() {
   });
 
   // Media events do not bubble, so listen during the capture phase.
-  for (const type of ['play', 'playing', 'pause', 'ended', 'emptied']) {
-    document.addEventListener(type, markPlaying, true);
+  for (const type of ['play', 'playing', 'pause', 'ended', 'emptied', 'seeked']) {
+    document.addEventListener(
+      type,
+      () => {
+        markPlaying();
+        safely(reportPlayer);
+      },
+      true,
+    );
   }
   every(1000, () => {
     markPlaying();
     checkVideoPicture();
+    safely(reportPlayer);
   });
 }
 

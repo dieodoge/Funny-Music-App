@@ -6,7 +6,7 @@ let presets = [];
 let colors = {};
 let motions = []; // the CD animations, with their descriptions
 // The on/off switches in the Style section, and the setting each one controls.
-const SWITCHES = { 'toggle-glass': 'glass', 'toggle-case3d': 'case3d', 'toggle-seek-viz': 'seekViz' };
+const SWITCHES = { 'toggle-glass': 'glass', 'toggle-case3d': 'case3d', 'toggle-seek-viz': 'seekViz', 'toggle-discord': 'discord' };
 
 // ---------- window buttons ----------
 
@@ -153,6 +153,23 @@ function buildCdStyles(styles) {
   }
 }
 
+// Sleep timer: the app pauses the music at the chosen time (endsAt; 0 when off or done).
+$('sleep-timer').addEventListener('change', (event) => api.setSleep(Number(event.target.value)));
+api.onSleep((endsAt) => {
+  if (!endsAt) $('sleep-timer').value = '0';
+  const at = new Date(endsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  $('sleep-note').textContent = endsAt ? `The music pauses at ${at}` : 'Pauses the music after a while';
+});
+
+// A newer version was downloaded: offer to restart into it.
+function showUpdate(version) {
+  if (!version) return;
+  $('btn-update').hidden = false;
+  $('btn-update').title = `Version ${version} is ready. It also installs by itself when you close the app.`;
+}
+$('btn-update').addEventListener('click', () => api.installUpdate());
+api.onUpdate(showUpdate);
+
 api.onTheme(render);
 
 api.getSettings().then((settings) => {
@@ -161,4 +178,5 @@ api.getSettings().then((settings) => {
   buildCdStyles(settings.cdStyles || []);
   buildCdMotions(settings.cdMotions || []);
   render(settings);
+  showUpdate(settings.update);
 });

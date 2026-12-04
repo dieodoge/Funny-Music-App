@@ -15,11 +15,15 @@ contextBridge.exposeInMainWorld('ytmd', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setColors: (colors) => ipcRenderer.send('settings:set-colors', colors),
   resetColors: () => ipcRenderer.send('settings:reset'),
-  // One of the simple settings (glass, case3d, seekViz, cdStyle, cdMotion).
+  // One of the simple settings (glass, case3d, seekViz, cdStyle, cdMotion, discord).
   setOption: (key, value) => ipcRenderer.send('settings:set', key, value),
   setDrawer: (open) => ipcRenderer.send('drawer:set', open),
+  setSleep: (minutes) => ipcRenderer.send('sleep:set', minutes),
+  installUpdate: () => ipcRenderer.send('update:install'),
   onWindowState: on('win:state'),
   onNavState: on('nav:state'),
   onTheme: on('theme'),
   onPageTitle: on('page:title'),
+  onSleep: on('sleep'),
+  onUpdate: on('update:ready'),
 });

@@ -1,8 +1,9 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, screen, globalShortcut, nativeTheme } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, screen, globalShortcut, nativeTheme, nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const theme = require('./theme');
 const lyrics = require('./lyrics');
+const presence = require('./discord');
 
 const HOME_URL = 'https://music.youtube.com/';
 const TITLE_BAR_HEIGHT = 44;
@@ -53,6 +54,7 @@ const OPTIONS = {
   pageCd: { start: true, ok: isOnOff }, // CD (or plain cover) on the now-playing page
   cdStyle: { start: 'smoke', ok: oneOf(theme.CD_STYLES) },
   cdMotion: { start: 'spin', ok: oneOf(theme.CD_MOTIONS) },
+  discord: { start: true, ok: isOnOff }, // "Listening to" status on Discord
 };
 const store = { colors: { ...theme.DEFAULT_COLORS }, window: null };
 for (const [key, option] of Object.entries(OPTIONS)) store[key] = option.start;
@@ -365,6 +367,7 @@ function createWindow() {
   win.once('ready-to-show', () => {
     if (store.window && store.window.maximized) win.maximize();
     win.show();
+    updateThumbar();
   });
 
   win.loadFile(path.join(__dirname, 'shell.html'));
@@ -393,6 +396,7 @@ ipcMain.handle('settings:get', () => ({
   cdStyles: theme.CD_STYLES,
   cdMotions: theme.CD_MOTIONS,
   presets: theme.PRESETS,
+  update: updateReady,
 }));
 
 ipcMain.on('settings:set-colors', (_event, colors) => {
@@ -414,6 +418,7 @@ ipcMain.on('settings:set', (_event, key, value) => {
   store[key] = value;
   saveStoreSoon();
   applyTheme();
+  updateDiscord();
 });
 
 // Synced lyrics for the Lyrics tab (looked up on LRCLIB, see lyrics.js).
@@ -440,32 +445,120 @@ app.on('second-instance', () => {
   win.focus();
 });
 
-// Keyboard media keys press the page's own player buttons. The click runs as
-// a user gesture; without that the browser engine may refuse to start playback.
+// ---------- the player: media keys, taskbar buttons, sleep timer, Discord ----------
+
+// The page's own player buttons, in the classic player bar and in the newer one
+// YouTube Music tries out. The click runs as a user gesture; without that the
+// browser engine may refuse to start playback.
+const PLAYER_BUTTONS = {
+  playPause: ['#play-pause-button', '.ytmusicPlayerControlsPlayPauseButton'],
+  next: ['.next-button', '.ytmusicPlayerControlsNextButton'],
+  previous: ['.previous-button', '.ytmusicPlayerControlsPreviousButton'],
+};
+function pressPlayer(name) {
+  if (!view || !isMusicPage(view.webContents)) return;
+  const [classic, newer] = PLAYER_BUTTONS[name];
+  const code =
+    `(() => { const host = document.querySelector('ytmusic-player-bar ${classic}, ytmusic-miniplayer ${newer}');` +
+    ` if (host) (host.querySelector('button') || host).click(); })()`;
+  view.webContents.executeJavaScript(code, true).catch(() => {});
+}
+
 function registerMediaKeys() {
-  // The button in the classic player bar, and in the newer one YouTube Music tries out.
-  const keys = {
-    MediaPlayPause: ['#play-pause-button', '.ytmusicPlayerControlsPlayPauseButton'],
-    MediaNextTrack: ['.next-button', '.ytmusicPlayerControlsNextButton'],
-    MediaPreviousTrack: ['.previous-button', '.ytmusicPlayerControlsPreviousButton'],
-  };
-  for (const [key, [classic, newer]] of Object.entries(keys)) {
-    const ok = globalShortcut.register(key, () => {
-      if (!view || !isMusicPage(view.webContents)) return;
-      const code =
-        `(() => { const host = document.querySelector('ytmusic-player-bar ${classic}, ytmusic-miniplayer ${newer}');` +
-        ` if (host) (host.querySelector('button') || host).click(); })()`;
-      view.webContents.executeJavaScript(code, true).catch(() => {});
-    });
-    if (!ok) console.warn(`Could not claim the ${key} key (another program holds it).`);
+  const keys = { MediaPlayPause: 'playPause', MediaNextTrack: 'next', MediaPreviousTrack: 'previous' };
+  for (const [key, name] of Object.entries(keys)) {
+    if (!globalShortcut.register(key, () => pressPlayer(name))) console.warn(`Could not claim the ${key} key (another program holds it).`);
   }
 }
+
+// What is playing, as the music page reports it whenever it changes (see
+// reportPlayer in ytm-preload.js): { playing, track: { title, artist, album, art,
+// duration, startedAt } or null (nothing, or an advert) }.
+let player = { playing: false, track: null };
+ipcMain.on('player:state', (event, state) => {
+  if (!view || event.sender !== view.webContents || !state || typeof state !== 'object') return;
+  const t = state.track && typeof state.track === 'object' ? state.track : {};
+  const text = (value) => (typeof value === 'string' ? value.slice(0, 1000) : '');
+  const number = (value) => (Number.isFinite(value) ? value : 0);
+  player = {
+    playing: state.playing === true,
+    track: text(t.title)
+      ? { title: text(t.title), artist: text(t.artist), album: text(t.album), art: /^https:\/\//.test(t.art) ? text(t.art) : '', duration: number(t.duration), startedAt: number(t.startedAt) }
+      : null,
+  };
+  updateThumbar();
+  updateDiscord();
+});
+
+// Previous / play-pause / next under the app's preview when the mouse is over its
+// taskbar button: white icons on a dark taskbar, black on a light one.
+let thumbarShown = '';
+function updateThumbar() {
+  if (!win || win.isDestroyed()) return;
+  const colour = nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? 'white' : 'black';
+  const key = colour + player.playing;
+  if (key === thumbarShown) return;
+  const icon = (name) => nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'thumbar', `${name}-${colour}.png`));
+  const playPause = player.playing ? ['Pause', 'pause'] : ['Play', 'play'];
+  const ok = win.setThumbarButtons([
+    { tooltip: 'Previous', icon: icon('previous'), click: () => pressPlayer('previous') },
+    { tooltip: playPause[0], icon: icon(playPause[1]), click: () => pressPlayer('playPause') },
+    { tooltip: 'Next', icon: icon('next'), click: () => pressPlayer('next') },
+  ]);
+  if (ok) thumbarShown = key; // else the taskbar button is not there yet: next change tries again
+}
+
+// Sleep timer (from the settings panel): pauses the music after the chosen time.
+const SLEEP_MINUTES = [15, 30, 45, 60];
+let sleepTimer = null;
+ipcMain.on('sleep:set', (_event, minutes) => {
+  clearTimeout(sleepTimer);
+  sleepTimer = null;
+  if (!SLEEP_MINUTES.includes(minutes)) return sendToShell('sleep', 0);
+  sleepTimer = setTimeout(() => {
+    sleepTimer = null;
+    if (player.playing) pressPlayer('playPause');
+    sendToShell('sleep', 0);
+  }, minutes * 60000);
+  sendToShell('sleep', Date.now() + minutes * 60000);
+});
+
+// The Discord app the status shows as ("Listening to <its name>"): its Application
+// ID from discord.com/developers. Empty: no Discord status.
+const DISCORD_APP_ID = '';
+const discord = presence(DISCORD_APP_ID);
+const updateDiscord = () => discord.show(store.discord && player.playing ? player.track : null);
+
+// ---------- updates ----------
+
+// An installed copy checks the GitHub releases ("publish" in package.json) at start
+// and every few hours, downloads a newer version in the background and installs it
+// when the app closes; the top bar offers "Restart to update" meanwhile. A copy run
+// from the build folder (no uninstaller beside it) leaves updates alone.
+let updateReady = '';
+function keepUpdated() {
+  if (!app.isPackaged || !fs.existsSync(path.join(path.dirname(process.execPath), 'Uninstall YTM Desktop.exe'))) return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.on('update-downloaded', (info) => {
+    updateReady = info.version;
+    sendToShell('update:ready', updateReady);
+  });
+  autoUpdater.on('error', (err) => console.warn('Update check failed:', err.message));
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  check();
+  setInterval(check, 6 * 60 * 60 * 1000);
+}
+ipcMain.on('update:install', () => {
+  if (updateReady) require('electron-updater').autoUpdater.quitAndInstall(true, true);
+});
 
 app.whenReady().then(() => {
   loadStore();
   nativeTheme.themeSource = theme.palette(store.colors).dark ? 'dark' : 'light';
+  nativeTheme.on('updated', updateThumbar);
   createWindow();
   registerMediaKeys();
+  keepUpdated();
 });
 
 app.on('will-quit', () => globalShortcut.unregisterAll());

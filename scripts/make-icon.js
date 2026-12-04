@@ -1,5 +1,6 @@
 // Draws the app icon (a rounded violet tile with four sound bars) and writes
-// assets/icon.png and assets/icon.ico. No dependencies; run: node scripts/make-icon.js
+// assets/icon.png and assets/icon.ico, and the taskbar preview's previous / play /
+// pause / next icons in assets/thumbar. No dependencies; run: node scripts/make-icon.js
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -66,7 +67,14 @@ function colorAt(x, y) {
   return [Math.round(160 - 50 * t), Math.round(140 - 40 * t), Math.round(255 - 20 * t)];
 }
 
-function render(size) {
+// Is point (x, y) inside the triangle a, b, c (each [x, y])?
+function inTriangle(x, y, a, b, c) {
+  const side = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+  const s = [side(a, b), side(b, c), side(c, a)];
+  return s.every((v) => v >= 0) || s.every((v) => v <= 0);
+}
+
+function render(size, colorAt) {
   const ss = 4;
   const out = Buffer.alloc(size * size * 4);
   for (let py = 0; py < size; py++) {
@@ -120,7 +128,28 @@ function ico(images) {
 const dir = path.join(__dirname, '..', 'assets');
 fs.mkdirSync(dir, { recursive: true });
 const sizes = [256, 64, 48, 32, 24, 16];
-const images = sizes.map((size) => ({ size, data: render(size) }));
+const images = sizes.map((size) => ({ size, data: render(size, colorAt) }));
 fs.writeFileSync(path.join(dir, 'icon.png'), images[0].data);
 fs.writeFileSync(path.join(dir, 'icon.ico'), ico(images));
 console.log('wrote assets/icon.png and assets/icon.ico');
+
+// Taskbar preview buttons, 16 px (and @2x for high-DPI screens), white for a dark
+// taskbar and black for a light one.
+const next = (x, y) => inTriangle(x, y, [0.16, 0.18], [0.66, 0.5], [0.16, 0.82]) || inRoundRect(x, y, 0.7, 0.18, 0.84, 0.82, 0.05);
+const shapes = {
+  play: (x, y) => inTriangle(x, y, [0.26, 0.15], [0.84, 0.5], [0.26, 0.85]),
+  pause: (x, y) => inRoundRect(x, y, 0.22, 0.16, 0.42, 0.84, 0.06) || inRoundRect(x, y, 0.58, 0.16, 0.78, 0.84, 0.06),
+  next,
+  previous: (x, y) => next(1 - x, y),
+};
+const thumbar = path.join(dir, 'thumbar');
+fs.mkdirSync(thumbar, { recursive: true });
+for (const [name, shape] of Object.entries(shapes)) {
+  for (const [colour, rgb] of Object.entries({ white: [255, 255, 255], black: [28, 28, 28] })) {
+    for (const [suffix, size] of [['', 16], ['@2x', 32]]) {
+      const file = path.join(thumbar, `${name}-${colour}${suffix}.png`);
+      fs.writeFileSync(file, render(size, (x, y) => (shape(x, y) ? rgb : null)));
+    }
+  }
+}
+console.log('wrote assets/thumbar/*.png');
