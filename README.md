@@ -91,7 +91,10 @@ Always on:
 - **Lyrics**: open the Lyrics tab on the now-playing page. With timed lyrics
   from LRCLIB (https://lrclib.net) the line being sung lights up in your accent
   colour and the lines glide along with the song; click a line to jump there,
-  scroll to look around. When LRCLIB only has timing for another version of the
+  scroll to look around. **Karaoke lyrics** (Colors panel > Style, on by
+  default) light the sung line up word by word instead, with a glow, like
+  karaoke. LRCLIB times lines, not words, so each word's moment is estimated
+  from the line's length and the time until the next line. When LRCLIB only has timing for another version of the
   song (a different length, like a radio edit), that timing is used: it is
   usually within a second. Songs without any timing show the same large text,
   from LRCLIB or YouTube Music, scrolling along with the song at an estimated

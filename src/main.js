@@ -51,6 +51,7 @@ const OPTIONS = {
   glass: { start: false, ok: isOnOff }, // glass background
   case3d: { start: false, ok: isOnOff }, // 3D CD case for the mini album art
   seekViz: { start: false, ok: isOnOff }, // spectrum seek bar
+  karaoke: { start: true, ok: isOnOff }, // timed lyrics fill word by word
   pageCd: { start: true, ok: isOnOff }, // CD (or plain cover) on the now-playing page
   cdStyle: { start: 'smoke', ok: oneOf(theme.CD_STYLES) },
   cdMotion: { start: 'spin', ok: oneOf(theme.CD_MOTIONS) },

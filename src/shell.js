@@ -6,7 +6,7 @@ let presets = [];
 let colors = {};
 let motions = []; // the CD animations, with their descriptions
 // The on/off switches in the Style section, and the setting each one controls.
-const SWITCHES = { 'toggle-glass': 'glass', 'toggle-case3d': 'case3d', 'toggle-seek-viz': 'seekViz', 'toggle-discord': 'discord' };
+const SWITCHES = { 'toggle-glass': 'glass', 'toggle-case3d': 'case3d', 'toggle-seek-viz': 'seekViz', 'toggle-karaoke': 'karaoke', 'toggle-discord': 'discord' };
 
 // ---------- window buttons ----------
 
