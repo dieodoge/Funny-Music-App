@@ -1205,6 +1205,30 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   text-shadow: 0 0 24px color-mix(in srgb, var(--app-accent) 40%, transparent) !important;
 }
 
+/* Karaoke: the line being sung starts in the text colour and each word fills
+   with the glowing accent as it is sung: a copy of the word on top, uncovered
+   from left to right (see startKaraoke). */
+#ytmd-lyrics[karaoke] .line.now:not(.pause) {
+  color: var(--app-text);
+  text-shadow: none !important;
+}
+
+#ytmd-lyrics[karaoke] .line.now .w {
+  position: relative;
+}
+
+#ytmd-lyrics[karaoke] .line.now .w::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: pre;
+  color: var(--app-accent);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--app-accent) 55%, transparent);
+  clip-path: inset(-0.4em 100% -0.4em 0);
+  pointer-events: none;
+}
+
 #ytmd-lyrics .line:hover {
   opacity: 0.9;
   filter: none;

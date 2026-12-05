@@ -8,6 +8,27 @@ const { ipcRenderer } = require('electron');
 // The music player's own video element (the page can hold other, unrelated ones).
 const playerVideo = () => document.querySelector('ytmusic-player video') || document.querySelector('video');
 
+// The time within the song, and its length. When one song runs on into the next,
+// YouTube Music can keep playing both in the same video, whose clock then carries on
+// from the song before (so a lyric's time would land in that song) and whose length
+// is no longer the song's. The seek bar always counts within the song, in whole
+// seconds, so then the song starts where the video's clock is that far ahead of it.
+// (offset: kept between calls so the time stays smooth, not whole seconds.)
+const clock = { offset: 0 };
+function songClock(media) {
+  const bar = [...document.querySelectorAll('ytmusic-player-bar #progress-bar, ytmusic-miniplayer .ytMusicMiniPlayerProgressBar')].find((e) => e.getClientRects().length);
+  const value = bar ? Number(bar.localName === 'input' ? bar.value : bar.getAttribute('value')) : NaN;
+  const max = bar ? Number(bar.localName === 'input' ? bar.max : bar.getAttribute('aria-valuemax')) : NaN;
+  // Not loaded yet (NaN), or holding just this song (a bar lagging after a seek is ignored).
+  if (Number.isNaN(media.duration) || !Number.isFinite(value) || !(max > 0) || Math.abs(media.duration - max) <= 2) {
+    clock.offset = 0;
+    return { time: media.currentTime, duration: Number.isFinite(media.duration) ? media.duration : 0, offset: 0 };
+  }
+  const gap = media.currentTime - value; // 0 to 1 s more than the song's start
+  if (Math.abs(gap - clock.offset - 0.5) > 2.5) clock.offset = Math.max(0, gap - 0.5);
+  return { time: Math.max(0, media.currentTime - clock.offset), duration: max, offset: clock.offset };
+}
+
 // Runs a check, ignoring the errors of a page that is in the middle of changing
 // (the next run picks it up again).
 function safely(fn) {
@@ -159,7 +180,7 @@ function reportPlayer() {
   const track = currentTrack(); // null during adverts
   const playing = Boolean(media && !media.paused && !media.ended);
   const art = track ? currentArt() : '';
-  const startedAt = track && playing ? Date.now() - media.currentTime * 1000 : 0;
+  const startedAt = track && playing ? Date.now() - songClock(media).time * 1000 : 0;
   const key = JSON.stringify([playing, track, art]);
   if (key === reported.key && Math.abs(startedAt - reported.startedAt) < 2000) return;
   reported = { key, startedAt };
@@ -375,10 +396,17 @@ function markAdvertOrVideo() {
 const caseWanted = () => options.case3d || document.documentElement.hasAttribute('ytmd-page-cd') || Boolean(spin.el && !spin.el.hidden);
 
 // Settings sent by the app (see main.js): the 3D case, CD colour and animation, CD / Cover,
-// and the spectrum seek bar.
-const options = { case3d: false, cdStyle: 'smoke', cdMotion: 'spin', pageCd: true, seekViz: false };
+// the spectrum seek bar and karaoke lyrics.
+const options = { case3d: false, cdStyle: 'smoke', cdMotion: 'spin', pageCd: true, seekViz: false, karaoke: true };
 ipcRenderer.on('ytmd-options', (_event, next) => {
+  const karaokeWas = options.karaoke;
   Object.assign(options, next || {});
+  if (options.karaoke !== karaokeWas && lyricState.frame) {
+    // Redo the line being sung with or without its word fills.
+    clearTimeout(lyricState.frame);
+    lyricState.current = -2;
+    tickLyrics();
+  }
   document.documentElement.setAttribute('ytmd-cd', String(options.cdStyle || 'smoke'));
   syncPageCd();
   syncViz();
@@ -819,7 +847,7 @@ function currentTrack() {
   const media = playerVideo();
   const meta = navigator.mediaSession && navigator.mediaSession.metadata;
   if (!media || !meta || !meta.title || advertShowing()) return null;
-  const duration = Number.isFinite(media.duration) ? media.duration : 0;
+  const { duration } = songClock(media);
   if (!duration) return null;
   return { title: meta.title, artist: meta.artist || '', album: meta.album || '', duration };
 }
@@ -848,7 +876,7 @@ function buildLyrics() {
     if (!line || !media) return;
     const time = Number(line.dataset.time);
     if (Number.isFinite(time)) {
-      media.currentTime = Math.max(0, time - 0.05);
+      media.currentTime = songClock(media).offset + Math.max(0, time - 0.05); // within this song
       lyricState.manualUntil = 0;
       lyricState.manualShift = 0;
       clearTimeout(lyricState.frame);
@@ -886,7 +914,20 @@ function fillLines() {
     row.dataset.index = String(index);
     row.style.setProperty('--i', String(Math.min(index, 14)));
     row.style.setProperty('--d', String(Math.min(index, 6)));
-    if (line.text) {
+    if (line.text && lyricState.status === 'ready') {
+      // Each word its own piece, for karaoke (see startKaraoke).
+      for (const part of line.text.split(/(\s+)/)) {
+        if (!part || /^\s/.test(part)) {
+          row.append(part);
+          continue;
+        }
+        const word = document.createElement('span');
+        word.className = 'w';
+        word.dataset.text = part;
+        word.textContent = part;
+        row.append(word);
+      }
+    } else if (line.text) {
       row.textContent = line.text;
     } else if (!Number.isFinite(line.time)) {
       row.classList.add('gap');
@@ -900,6 +941,7 @@ function fillLines() {
   lyricState.current = -2;
   lyricState.manualShift = 0;
   lyricState.pos = 0;
+  for (const fill of karaoke.splice(0)) fill.cancel();
   if (lyricState.status === 'plain') shareLines(lyricState.lines);
   if (lyricState.el) {
     lyricState.el.classList.remove('waiting');
@@ -1007,6 +1049,36 @@ function placeLines(instant) {
   list.style.setProperty('--shift', `${Math.round(shift)}px`);
 }
 
+// Karaoke: in the line being sung each word fills with the accent colour as it is
+// sung. LRCLIB only times lines, so the words' moments are estimated: the line is
+// sung over part of the time until the next one (a longer line taking longer),
+// shared out by the words' lengths. The browser runs the fills; tickLyrics keeps
+// them on the song's clock.
+const karaoke = []; // the word fills of the line being sung
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const WIPE = [{ clipPath: 'inset(-0.4em 100% -0.4em 0)' }, { clipPath: 'inset(-0.4em -0.4em -0.4em -0.4em)' }];
+function startKaraoke(index) {
+  for (const fill of karaoke.splice(0)) fill.cancel();
+  const on = Boolean(options.karaoke) && !reduceMotion.matches;
+  lyricState.el.toggleAttribute('karaoke', on);
+  const row = lyricState.list.children[index];
+  const line = lyricState.lines[index];
+  if (!on || !row || !line || !line.text) return;
+  const words = [...row.querySelectorAll('.w')];
+  const next = lyricState.lines[index + 1];
+  const sung = Math.max(0.4, Math.min((next ? next.time - line.time : 4) * 0.9, 0.6 + line.text.length * 0.075));
+  const letters = words.reduce((sum, word) => sum + word.dataset.text.length + 1, 0);
+  let at = 0;
+  for (const word of words) {
+    const share = (sung * (word.dataset.text.length + 1)) / letters;
+    // Half a letter at a time: a smooth wipe redrew the screen at its full rate (165 times
+    // a second here) and cost several times the CPU of these small steps.
+    const steps = `steps(${(word.dataset.text.length + 1) * 2})`;
+    karaoke.push(word.animate(WIPE, { pseudoElement: '::after', delay: at * 1000, duration: share * 1000, fill: 'both', easing: steps }));
+    at += share;
+  }
+}
+
 // Runs only when something is due (the next line, or a few times a second to
 // notice seeks and pauses), not every frame: the stylesheet does the gliding.
 function tickLyrics() {
@@ -1015,10 +1087,11 @@ function tickLyrics() {
   const media = playerVideo();
   const words = lyricState.status === 'ready' || lyricState.status === 'plain';
   if (!tab || !media || document.hidden || !words || !lyricState.el || !lyricState.el.isConnected) return;
+  const { time, duration } = songClock(media);
   if (lyricState.status === 'plain') {
     // Untimed: a few times a second is plenty.
-    if (Number.isFinite(media.duration) && media.duration > 0) {
-      lyricState.pos = flowPosition(media.currentTime, media.duration);
+    if (duration > 0) {
+      lyricState.pos = flowPosition(time, duration);
       const rows = lyricState.list.children;
       for (let i = 0; i < rows.length; i++) {
         const d = String(Math.min(6, Math.round(Math.abs(i - lyricState.pos) * 2) / 2));
@@ -1033,7 +1106,7 @@ function tickLyrics() {
     return;
   }
   // A touch early, so the line lights up as it starts being sung.
-  const index = lineAt(media.currentTime + 0.25);
+  const index = lineAt(time + 0.25);
   if (index !== lyricState.current) {
     const rows = lyricState.list.children;
     for (let i = 0; i < rows.length; i++) {
@@ -1043,12 +1116,21 @@ function tickLyrics() {
       rows[i].style.setProperty('--d', String(Math.min(Math.abs(i - index), 6)));
     }
     lyricState.current = index;
+    startKaraoke(index);
     placeLines(false);
   } else if (Date.now() > lyricState.manualUntil && lyricState.manualShift) {
     placeLines(false);
   }
+  // The word fills follow pauses, jumps, stalls and the playback speed.
+  const sungFor = index >= 0 ? (time - lyricState.lines[index].time) * 1000 : 0;
+  for (const fill of karaoke) {
+    if (Math.abs(fill.currentTime - sungFor) > 60) fill.currentTime = sungFor;
+    if (fill.playbackRate !== (media.playbackRate || 1)) fill.playbackRate = media.playbackRate || 1;
+    if (media.paused) fill.pause();
+    else if (fill.playState === 'paused') fill.play();
+  }
   const next = lyricState.lines[index + 1];
-  const due = next && !media.paused ? ((next.time - 0.25 - media.currentTime) / (media.playbackRate || 1)) * 1000 : Infinity;
+  const due = next && !media.paused ? ((next.time - 0.25 - time) / (media.playbackRate || 1)) * 1000 : Infinity;
   lyricState.frame = setTimeout(tickLyrics, Math.max(0, Math.min(200, due)));
 }
 
@@ -1096,29 +1178,35 @@ let waitingSince = 0; // the lyrics view has been waiting for words since then
 
 // Lyrics are looked up once the song's title and length have both settled
 // (right after a change one can still belong to the previous song).
-const seen = { key: '', at: 0 };
+// YouTube Music's own lyrics (used when LRCLIB has none) keep showing the previous
+// song's words when this one has none of its own, so the words it showed during
+// that song are never taken for this one.
+const seen = { key: '', at: 0, ytWords: '', stale: '' };
 function syncLyrics() {
+  const tab = lyricsTab();
+  const site = tab && tab.querySelector('ytmusic-description-shelf-renderer .description');
+  const ytWords = (site && site.textContent.trim()) || '';
   const track = currentTrack();
   if (track) {
     const key = `${track.title}\n${track.artist}\n${Math.round(track.duration)}`;
     if (key !== seen.key) {
       seen.key = key;
       seen.at = Date.now();
-      // Never run the previous song's lyrics against this one.
-      if (key !== lyricState.key && (lyricState.status === 'ready' || lyricState.status === 'plain')) {
+      seen.stale = seen.ytWords;
+      // Never run the previous song's lyrics (or its lack of them) against this one.
+      if (key !== lyricState.key) {
         lyricState.status = 'loading';
         lyricState.lines = [];
         lyricState.key = ''; // looked up afresh even if it flips back to the same song
       }
     } else if (Date.now() - seen.at >= 700) {
       loadLyrics(track);
+      if (tab) seen.ytWords = ytWords;
     }
   }
 
-  const tab = lyricsTab();
   if (tab && (lyricState.status === 'none' || lyricState.status === 'error')) {
-    const site = tab.querySelector('ytmusic-description-shelf-renderer .description');
-    const words = site && site.textContent.trim();
+    const words = ytWords !== seen.stale && ytWords;
     if (words) {
       lyricState.lines = plainLines(words);
       lyricState.status = 'plain';
