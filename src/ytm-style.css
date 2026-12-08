@@ -1241,20 +1241,10 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   filter: none;
 }
 
-/* A gap in the singing: three dots that breathe while it lasts. */
+/* A gap in the singing: three soft dots. */
 #ytmd-lyrics .line.pause {
   font-size: 22px;
   letter-spacing: 0.35em;
-}
-
-#ytmd-lyrics .line.pause.now {
-  animation: ytmd-breathe 1.6s ease-in-out infinite;
-}
-
-@keyframes ytmd-breathe {
-  50% {
-    opacity: 0.45;
-  }
 }
 
 /* Untimed lyrics: they glide along with the song at a steady pace, and the
