@@ -915,17 +915,23 @@ function fillLines() {
     row.style.setProperty('--i', String(Math.min(index, 14)));
     row.style.setProperty('--d', String(Math.min(index, 6)));
     if (line.text && lyricState.status === 'ready') {
-      // Each word its own piece, for karaoke (see startKaraoke).
-      for (const part of line.text.split(/(\s+)/)) {
-        if (!part || /^\s/.test(part)) {
-          row.append(part);
-          continue;
+      // Each word its own piece, for karaoke (see startKaraoke). The browser's word
+      // splitter also finds the words of languages written without spaces (Chinese,
+      // Japanese), so a long line can still wrap; punctuation stays with its word.
+      let word = null;
+      for (const { segment, isWordLike } of WORDS.segment(line.text)) {
+        if (!segment.trim()) {
+          row.append(segment);
+          word = null;
+        } else if (word && !isWordLike) {
+          word.textContent += segment;
+          word.dataset.text = word.textContent;
+        } else {
+          word = document.createElement('span');
+          word.className = 'w';
+          word.dataset.text = word.textContent = segment;
+          row.append(word);
         }
-        const word = document.createElement('span');
-        word.className = 'w';
-        word.dataset.text = part;
-        word.textContent = part;
-        row.append(word);
       }
     } else if (line.text) {
       row.textContent = line.text;
@@ -1055,6 +1061,7 @@ function placeLines(instant) {
 // shared out by the words' lengths. The browser runs the fills; tickLyrics keeps
 // them on the song's clock.
 const karaoke = []; // the word fills of the line being sung
+const WORDS = new Intl.Segmenter(undefined, { granularity: 'word' });
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const WIPE = [{ clipPath: 'inset(-0.4em 100% -0.4em 0)' }, { clipPath: 'inset(-0.4em -0.4em -0.4em -0.4em)' }];
 function startKaraoke(index) {
@@ -1124,10 +1131,10 @@ function tickLyrics() {
   // The word fills follow pauses, jumps, stalls and the playback speed.
   const sungFor = index >= 0 ? (time - lyricState.lines[index].time) * 1000 : 0;
   for (const fill of karaoke) {
-    if (Math.abs(fill.currentTime - sungFor) > 60) fill.currentTime = sungFor;
     if (fill.playbackRate !== (media.playbackRate || 1)) fill.playbackRate = media.playbackRate || 1;
     if (media.paused) fill.pause();
-    else if (fill.playState === 'paused') fill.play();
+    else if (fill.playState === 'paused') fill.play(); // rewinds a finished fill: put back below
+    if (Math.abs(fill.currentTime - sungFor) > 60) fill.currentTime = sungFor;
   }
   const next = lyricState.lines[index + 1];
   const due = next && !media.paused ? ((next.time - 0.25 - time) / (media.playbackRate || 1)) * 1000 : Infinity;
@@ -1179,20 +1186,24 @@ let waitingSince = 0; // the lyrics view has been waiting for words since then
 // Lyrics are looked up once the song's title and length have both settled
 // (right after a change one can still belong to the previous song).
 // YouTube Music's own lyrics (used when LRCLIB has none) keep showing the previous
-// song's words when this one has none of its own, so the words it showed during
-// that song are never taken for this one.
-const seen = { key: '', at: 0, ytWords: '', stale: '' };
+// song's words when this one has none of its own, so its words count as the song's
+// that was playing when they appeared (ytSong): never shown for another song, but
+// shown again when that song comes back.
+const seen = { key: '', at: 0, ytWords: '', ytSong: '' };
 function syncLyrics() {
   const tab = lyricsTab();
   const site = tab && tab.querySelector('ytmusic-description-shelf-renderer .description');
   const ytWords = (site && site.textContent.trim()) || '';
   const track = currentTrack();
+  if (track && ytWords && ytWords !== seen.ytWords) {
+    seen.ytWords = ytWords;
+    seen.ytSong = track.title;
+  }
   if (track) {
     const key = `${track.title}\n${track.artist}\n${Math.round(track.duration)}`;
     if (key !== seen.key) {
       seen.key = key;
       seen.at = Date.now();
-      seen.stale = seen.ytWords;
       // Never run the previous song's lyrics (or its lack of them) against this one.
       if (key !== lyricState.key) {
         lyricState.status = 'loading';
@@ -1201,12 +1212,11 @@ function syncLyrics() {
       }
     } else if (Date.now() - seen.at >= 700) {
       loadLyrics(track);
-      if (tab) seen.ytWords = ytWords;
     }
   }
 
   if (tab && (lyricState.status === 'none' || lyricState.status === 'error')) {
-    const words = ytWords !== seen.stale && ytWords;
+    const words = Boolean(track) && seen.ytSong === track.title && ytWords;
     if (words) {
       lyricState.lines = plainLines(words);
       lyricState.status = 'plain';

@@ -35,13 +35,31 @@ const { check, finish } = report();
   const karaokeDefault = await shell.evaluate(() => document.getElementById('toggle-karaoke').checked);
   const filling = await until(async () => { const f = await fills(); return f && f.words > 1 && f.done.length === f.words && f.done.some((p) => p > 0) && f.done.some((p) => p < 1) ? f : null; }, 10000, 120);
   check('Karaoke is on by default and the sung words fill one after another', karaokeDefault && Boolean(filling) && filling.accent, filling ? `line ${filling.line}: ${filling.done.join(' ')}` : 'no fill seen');
+  // Pause once a word has filled and another has not.
+  await until(async () => { const f = await fills(); return f && f.done.includes(1) && f.done.some((p) => p < 1); }, 15000, 60);
   await ytm.evaluate(() => document.querySelector('ytmusic-player video').pause());
   await sleep(400);
   const held1 = await fills();
   await sleep(800);
   const held2 = await fills();
-  await ytm.evaluate(() => document.querySelector('ytmusic-player video').play());
   check('Pausing the song holds the word fills', Boolean(held1) && JSON.stringify(held1) === JSON.stringify(held2), JSON.stringify([held1 && held1.done, held2 && held2.done]));
+  // Playing on: the filled words stay filled (watched every frame while that line lasts).
+  const resumed = await ytm.evaluate(async () => {
+    const row = document.querySelector('#ytmd-lyrics[karaoke] .line.now');
+    const fillsOf = () => document.getAnimations().filter((a) => a.effect && a.effect.pseudoElement === '::after' && row.contains(a.effect.target));
+    const filled = fillsOf().filter((a) => a.effect.getComputedTiming().progress === 1);
+    document.querySelector('ytmusic-player video').play();
+    let frames = 0;
+    let dark = 0;
+    const end = performance.now() + 700;
+    while (performance.now() < end && row.classList.contains('now')) {
+      await new Promise((r) => requestAnimationFrame(r));
+      frames++;
+      if (filled.some((a) => a.effect.getComputedTiming().progress !== 1)) dark++;
+    }
+    return { filled: filled.length, frames, dark };
+  });
+  check('Playing on keeps the filled words filled', resumed.filled > 0 && resumed.frames > 5 && resumed.dark === 0, JSON.stringify(resumed));
   await shell.evaluate(() => window.ytmd.setOption('karaoke', false));
   check('With karaoke off the whole sung line lights up in the accent colour', await until(() => ytm.evaluate(() => (() => { const probe = document.createElement('i'); probe.style.color = 'var(--app-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); const host = document.getElementById('ytmd-lyrics'); return !host.hasAttribute('karaoke') && getComputedStyle(host.querySelector('.line.now')).color === accent; })()), 3000));
   await shell.evaluate(() => window.ytmd.setOption('karaoke', true));
@@ -183,11 +201,18 @@ const { check, finish } = report();
     const row = l && l.isConnected && !l.classList.contains('waiting') && l.classList.contains('plain') && l.querySelector('.line');
     return row ? row.textContent : null;
   });
+  // Skips an advert, and opens Lyrics again if a song with no words switched it to Up next.
+  const keepLyricsOpen = () => ytm.evaluate((sel) => {
+    const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
+    if (s && s.offsetParent) s.click();
+    const t = [...document.querySelectorAll(sel)].find((e) => /lyrics/i.test(e.textContent));
+    if (t && !t.classList.contains('iron-selected')) t.click();
+  }, tabs);
   const OLD = 'Words of the song before';
   const NEW = 'Words of this song';
   await ytm.evaluate((sel) => [...document.querySelectorAll(sel)].find((t) => /lyrics/i.test(t.textContent)).click(), tabs);
   const firstSong = await ytm.evaluate(() => navigator.mediaSession.metadata.title);
-  const ownShown = await until(async () => (await standIn(OLD)) && (await viewShows()) === OLD, 8000);
+  const ownShown = await until(async () => { await keepLyricsOpen(); return (await standIn(OLD)) && (await viewShows()) === OLD; }, 8000);
   check("YouTube Music's own lyrics are used when LRCLIB has none", Boolean(ownShown), firstSong);
   await sleep(1500);
   await ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); (n.querySelector('button') || n).click(); });
@@ -195,21 +220,76 @@ const { check, finish } = report();
   let staleShown = 0;
   let samples = 0;
   const lookedUp = await until(async () => {
-    await ytm.evaluate(() => { const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button'); if (s && s.offsetParent) s.click(); });
+    await keepLyricsOpen();
     await standIn(OLD);
     const asked = await app.evaluate(() => globalThis.__asked.filter(Boolean));
     return asked.some((t) => t !== firstSong) && asked.slice(-1)[0];
   }, 90000);
   for (let k = 0; k < 6; k++) {
+    await keepLyricsOpen();
     await standIn(OLD);
     samples++;
     if ((await viewShows()) === OLD) staleShown++;
     await sleep(200);
   }
   check("The next song never shows the song before's YouTube Music lyrics", Boolean(lookedUp) && staleShown === 0, `${lookedUp || 'no lookup'}: shown in ${staleShown} of ${samples} looks`);
-  const ownLater = await until(async () => (await standIn(NEW)) && (await viewShows()) === NEW, 3000);
+  const ownLater = await until(async () => { await keepLyricsOpen(); return (await standIn(NEW)) && (await viewShows()) === NEW; }, 4000);
   check('...but it does show its own when YouTube Music gets them', Boolean(ownLater));
+
+  // Going back: YouTube Music keeps a song's words on screen through a next song that has none;
+  // back on the first song they are its own again and must show.
+  // Presses Next or Previous and waits until the new song is looked up; returns its title.
+  const changeSong = async (button, words) => {
+    const before = await app.evaluate(() => globalThis.__asked.length);
+    await ytm.evaluate((b) => {
+      if (b === 'previous') document.querySelector('ytmusic-player video').currentTime = 0; // else it restarts this song
+      const n = document.querySelector(`ytmusic-player-bar .${b}-button`);
+      (n.querySelector('button') || n).click();
+    }, button);
+    return until(async () => {
+      await keepLyricsOpen();
+      await standIn(words);
+      const asked = await app.evaluate(() => globalThis.__asked);
+      return asked.length > before && asked.slice(-1)[0];
+    }, 90000);
+  };
+  const thirdSong = await changeSong('next', NEW);
+  let shownOnThird = 0;
+  for (let k = 0; k < 6; k++) {
+    await keepLyricsOpen();
+    await standIn(NEW);
+    if ((await viewShows()) === NEW) shownOnThird++;
+    await sleep(200);
+  }
+  const back = await changeSong('previous', NEW);
+  const backShown = await until(async () => { await keepLyricsOpen(); return (await standIn(NEW)) && (await viewShows()) === NEW; }, 6000);
+  check("Going back to a song shows its YouTube Music lyrics again", shownOnThird === 0 && back === lookedUp && Boolean(backShown), `${lookedUp} -> ${thirdSong} (shown there ${shownOnThird}x) -> back to ${back}`);
   await ytm.evaluate(() => window.__noLyrics.disconnect());
+
+  // Karaoke on a line without spaces (Japanese): split into words, so the line wraps and every
+  // word (with its fill on top) stays on one row.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('lyrics:get');
+    ipcMain.handle('lyrics:get', (e, q) => {
+      globalThis.__asked.push(q.title);
+      return { synced: [{ time: 0, text: 'First line, with a comma' }, { time: 1, text: 'Second line' }, { time: 2, text: '夜空に光る星をずっと見ていたいと思った帰り道の途中で' }], plain: '', instrumental: false };
+    });
+  });
+  await changeSong('next', '');
+  const split = await until(() => ytm.evaluate(() => {
+    const rows = [...document.querySelectorAll('#ytmd-lyrics .line')];
+    const ja = rows.find((r) => r.textContent.startsWith('夜空'));
+    const en = rows.find((r) => r.textContent.startsWith('First'));
+    if (!ja || !en) return null;
+    const words = [...ja.querySelectorAll('.w')];
+    return {
+      words: words.length,
+      rows: new Set(words.map((w) => Math.round(w.getBoundingClientRect().top))).size,
+      eachOnOneRow: words.every((w) => w.getClientRects().length === 1),
+      en: [...en.querySelectorAll('.w')].map((w) => w.dataset.text).join('|'),
+    };
+  }), 20000);
+  check('Karaoke splits lines without spaces into words, each on one row', Boolean(split) && split.words > 3 && split.rows > 1 && split.eachOnOneRow && split.en === 'First|line,|with|a|comma', JSON.stringify(split));
 
   await app.close().catch(() => {});
   finish();

@@ -1217,6 +1217,13 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   position: relative;
 }
 
+/* A line only breaks between words (Chinese and Japanese would otherwise break
+   inside one, leaving its fill on the row above). Every line, so none rewraps
+   when it is sung. */
+#ytmd-lyrics .w {
+  white-space: nowrap;
+}
+
 #ytmd-lyrics[karaoke] .line.now .w::after {
   content: attr(data-text);
   position: absolute;
@@ -1234,20 +1241,10 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   filter: none;
 }
 
-/* A gap in the singing: three dots that breathe while it lasts. */
+/* A gap in the singing: three soft dots. */
 #ytmd-lyrics .line.pause {
   font-size: 22px;
   letter-spacing: 0.35em;
-}
-
-#ytmd-lyrics .line.pause.now {
-  animation: ytmd-breathe 1.6s ease-in-out infinite;
-}
-
-@keyframes ytmd-breathe {
-  50% {
-    opacity: 0.45;
-  }
 }
 
 /* Untimed lyrics: they glide along with the song at a steady pace, and the
