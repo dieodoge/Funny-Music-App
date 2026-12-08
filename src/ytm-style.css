@@ -1217,6 +1217,13 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   position: relative;
 }
 
+/* A line only breaks between words (Chinese and Japanese would otherwise break
+   inside one, leaving its fill on the row above). Every line, so none rewraps
+   when it is sung. */
+#ytmd-lyrics .w {
+  white-space: nowrap;
+}
+
 #ytmd-lyrics[karaoke] .line.now .w::after {
   content: attr(data-text);
   position: absolute;
