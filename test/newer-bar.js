@@ -14,11 +14,12 @@ async function newerStart() {
   for (let attempt = 1; attempt <= 15; attempt++) {
     const started = await startApp('newbar', settings, { keep: true });
     await require('./pick-song')(started.ytm);
-    await waitForMusic(started.ytm);
+    const music = await waitForMusic(started.ytm);
     const design = await until(() => started.ytm.evaluate(() => (document.querySelector('ytmusic-miniplayer .ytMusicMiniPlayerProgressBar') ? 'newer' : document.querySelector('ytmusic-player-bar #progress-bar') ? 'classic' : '')), 20000);
-    if (design === 'newer') return { ...started, attempt };
+    if (design === 'newer' && music) return { ...started, attempt };
     await started.app.close().catch(() => {});
-    fs.rmSync(profile, { recursive: true, force: true }); // a new visitor gets a new draw
+    // A new visitor gets a new draw. (With the newer bar but no music it was a very long advert: just start again.)
+    if (design !== 'newer') fs.rmSync(profile, { recursive: true, force: true });
   }
   return null;
 }

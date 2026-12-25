@@ -11,7 +11,7 @@ const { check, finish } = report();
   const shown = await until(() => ytm.evaluate(() => { const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button'); if (s && s.offsetParent) s.click(); const l = document.getElementById('ytmd-lyrics'); return l && l.isConnected && l.querySelectorAll('.line').length; }), 120000);
   await ytm.evaluate(() => { document.querySelector('video').currentTime = 35; });
   await sleep(2000);
-  check('Synced lyrics appear in the Lyrics tab', shown > 2, JSON.stringify(await ytm.evaluate(() => { const m = navigator.mediaSession.metadata; return m && [m.title, m.artist]; })) + ', ' + shown + ' lines');
+  check('Synced lyrics appear in the Lyrics tab', shown > 2, JSON.stringify(await ytm.evaluate(() => { const m = navigator.mediaSession.metadata; return m && [m.title, m.artist, document.querySelector('ytmusic-player .ad-showing') ? 'advert on: run it again' : 'no advert']; })) + ', ' + shown + ' lines');
   if (!shown) { await app.close().catch(() => {}); process.exit(1); }
   const now = () => ytm.evaluate(() => { const n = document.querySelector('#ytmd-lyrics .line.now'); const v = document.querySelector('video'); return { t: Math.round(v.currentTime), line: n && n.textContent, idx: n && n.dataset.index, y: n && Math.round(n.getBoundingClientRect().top) }; });
   const n1 = await now();
