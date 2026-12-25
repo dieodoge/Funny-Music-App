@@ -49,7 +49,7 @@ const winState = (app) =>
     return {
       maximized: w.isMaximized(),
       minimized: w.isMinimized(),
-      bounds: w.getBounds(),
+      bounds: w.getContentBounds(), // (see rememberBounds in main.js)
       view: w.contentView.children[0].getBounds(),
     };
   });
@@ -58,6 +58,36 @@ const shellVar = (shell, name) =>
   shell.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
 const ytmVar = (ytm, name) =>
   ytm.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+
+// How well the theme's colours stand out (WCAG contrast; small text needs 4.5), painted the
+// way the page has them: on the main panel, where the soft light behind it is strongest.
+const contrast = (ytm) =>
+  ytm.evaluate(() => {
+    const pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+    const probe = document.body.appendChild(document.createElement('i'));
+    const paint = (...layers) => {
+      for (const layer of layers) {
+        probe.style.color = layer;
+        pen.fillStyle = getComputedStyle(probe).color;
+        pen.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (color, ...on) => {
+      const [low, high] = [paint(...on), paint(...on, color)].sort((a, b) => a - b);
+      return (high + 0.05) / (low + 0.05);
+    };
+    const panel = ['var(--app-bg)', 'color-mix(in oklab, var(--app-glow) 34%, transparent)', 'var(--app-sheet)'];
+    const out = {
+      text: ratio('var(--app-text)', ...panel),
+      muted: ratio('var(--app-muted)', ...panel),
+      accent: ratio('var(--app-accent)', ...panel),
+      button: ratio('var(--app-on-accent)', 'var(--app-accent)'),
+    };
+    probe.remove();
+    return out;
+  });
 const hexToRgb = (hex) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
@@ -85,7 +115,7 @@ function pressMediaKey(vk) {
 }
 
 // Waits until a real song (not an advert) is in the player bar.
-async function waitForSong(ytm, timeout = 120000) {
+async function waitForSong(ytm, timeout = 240000) { // (signed out, up to two minutes of adverts can come first)
   return until(
     async () => {
       await ytm.evaluate(() => {
@@ -136,16 +166,22 @@ async function main() {
       guideLeft: guide && guide.left < 10 && guide.width > 150,
       entries: [...document.querySelectorAll('ytmusic-guide-entry-renderer .title')].map((e) => e.textContent.trim()),
       barBg: getComputedStyle(document.querySelector('#nav-bar-background')).backgroundColor,
-      panel: getComputedStyle(document.querySelector('ytmusic-app'), '::after').borderTopLeftRadius,
+      font: getComputedStyle(document.querySelector('ytmusic-guide-entry-renderer .title')).fontFamily,
       barArea: bar ? getComputedStyle(document.querySelector('ytmusic-player-bar')).gridTemplateAreas : null,
       bar,
     };
   }), 30000);
   if (!layout) console.log('page at start:', await ytm.evaluate(() => ({ url: location.href, missing: ['#nav-bar-background', 'ytmusic-player-bar', 'ytmusic-guide-renderer', 'ytmusic-app'].filter((s) => !document.querySelector(s)), title: document.title })).catch((e) => String(e).slice(0, 200)));
   check('Sidebar on the left with Home / Explore / Library', layout.guideLeft && ['Home', 'Explore', 'Library'].every((n) => layout.entries.includes(n)), layout.entries.join(', '));
-  check('Custom layout CSS is applied to the page', layout.panel === '12px' && (layout.barArea === null || /middle start end/.test(layout.barArea)), layout.barArea === null ? 'panels (no player bar until a song plays)' : '');
+  check('Custom layout CSS is applied to the page', layout.font.startsWith('Bahnschrift') && (layout.barArea === null || /middle start end/.test(layout.barArea)), layout.barArea === null ? '(no player bar until a song plays)' : '');
   const s0 = await winState(app);
-  check('Music view sits under the custom title bar', s0.view.y === 44 && s0.view.width === s0.bounds.width);
+  check('The page fills the window', s0.view.y === 0 && s0.view.width === s0.bounds.width && s0.view.height === s0.bounds.height);
+  const top = await until(() => ytm.evaluate(() => {
+    const b = document.getElementById('ytmd-settings').getBoundingClientRect();
+    return { drag: getComputedStyle(document.querySelector('ytmusic-nav-bar')).webkitAppRegion, search: getComputedStyle(document.querySelector('ytmusic-search-box')).webkitAppRegion, right: innerWidth - b.right };
+  }), 10000);
+  check('Its top bar moves the window, and leaves room for the window buttons', top.drag === 'drag' && top.search === 'no-drag' && top.right >= 138, JSON.stringify(top));
+  check('The bar behind it is out of the way', !(await shell.isVisible('#topbar')));
 
   // ---------- 2. album button with nothing playing ----------
   if (layout.bar) {
@@ -155,21 +191,11 @@ async function main() {
     note('Album button with nothing playing', 'no player bar until a song plays on this start');
   }
 
-  // ---------- 3. window controls ----------
-  await shell.click('#btn-max');
-  check('Maximize button maximizes', await until(async () => (await winState(app)).maximized, 5000));
-  check('Maximize icon switches to "restore"', await shell.evaluate(() => document.body.classList.contains('maximized')));
-  await shell.click('#btn-max');
-  check('Maximize button restores', await until(async () => !(await winState(app)).maximized, 5000));
-  await shell.click('#btn-min');
-  check('Minimize button minimizes', await until(async () => (await winState(app)).minimized, 5000));
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].restore());
-  await until(async () => !(await winState(app)).minimized, 5000);
-  await sleep(500);
-
   // ---------- 4. settings panel ----------
-  await shell.click('#btn-settings');
-  check('Gear button opens the Colors panel', await shell.isVisible('#drawer'));
+  const gear = () => ytm.click('#ytmd-settings');
+  const drawer = (open) => until(async () => (await shell.isVisible('#drawer')) === open, 3000, 50);
+  await gear();
+  check('Settings button opens the settings panel', await drawer(true));
   const s1 = await until(async () => {
     const s = await winState(app);
     return s.view.width === s.bounds.width - 340 ? s : null;
@@ -180,6 +206,7 @@ async function main() {
   await shot(ytm, '02-home-with-panel-open.png');
 
   // presets
+  const faint = [];
   for (const preset of theme.PRESETS) {
     await shell.click(`.preset[data-id="${preset.id}"]`);
     const ok = await until(async () => {
@@ -191,28 +218,31 @@ async function main() {
     }, 5000);
     const active = await shell.evaluate((id) => document.querySelector(`.preset[data-id="${id}"]`).classList.contains('active'), preset.id);
     check(`Preset "${preset.name}" recolors title bar and music page live`, ok && active);
+    for (const [what, ratio] of Object.entries(await contrast(ytm))) if (ratio < 4.5) faint.push(`${preset.name} ${what} ${ratio.toFixed(2)}`);
     if (preset.id === 'paper' || preset.id === 'ocean') {
       await sleep(500);
       await shot(ytm, `03-preset-${preset.id}.png`);
     }
   }
 
+  check('Text, accent and buttons are readable in every preset', !faint.length, faint.join(', '));
+
   // individual pickers (setting the value is exactly what the system color dialog does)
   const custom = { accent: '#ff5500', background: '#101820', text: '#e0ffe0' };
   await shell.fill('#color-accent', custom.accent);
   check('Accent picker changes accent live', await until(async () =>
     (await ytmVar(ytm, '--app-accent')) === custom.accent &&
-    (await ytm.evaluate(() => getComputedStyle(document.querySelector('#play-pause-button')).backgroundColor)) === hexToRgb(custom.accent) &&
-    (await shell.evaluate(() => getComputedStyle(document.querySelector('.logo-bg')).fill)) === hexToRgb(custom.accent), 5000));
+    (await ytm.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ytmusic-playback-progress-color'))) === custom.accent, 5000));
+  const windowColor = () => shell.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const wasColor = await windowColor();
   await shell.fill('#color-background', custom.background);
   check('Background picker changes background live', await until(async () =>
-    (await ytmVar(ytm, '--app-bg')) === custom.background &&
-    (await ytm.evaluate(() => getComputedStyle(document.querySelector('ytmusic-player-page')).backgroundColor)) === hexToRgb(custom.background), 5000));
+    (await ytmVar(ytm, '--app-bg')) === custom.background && (await windowColor()) !== wasColor, 5000));
   await shell.fill('#color-text', custom.text);
   check('Text picker changes text color live', await until(async () =>
     (await ytmVar(ytm, '--app-text')) === custom.text &&
-    (await ytm.evaluate(() => getComputedStyle(document.querySelector('ytmusic-guide-entry-renderer:not([active]) .title')).color)) === hexToRgb(custom.text) &&
-    (await shell.evaluate(() => getComputedStyle(document.querySelector('.name')).color)) === hexToRgb(custom.text), 5000));
+    (await ytm.evaluate(() => getComputedStyle(document.querySelector('ytmusic-guide-entry-renderer[active] .title')).color)) === hexToRgb(custom.text) &&
+    (await shell.evaluate(() => getComputedStyle(document.querySelector('h2')).color)) === hexToRgb(custom.text), 5000));
   check('Hex labels follow the pickers', (await shell.textContent('#hex-accent')) === custom.accent);
   await sleep(400);
   await shot(ytm, '04-custom-colors.png');
@@ -225,31 +255,34 @@ async function main() {
     (await ytmVar(ytm, '--app-text')) === theme.DEFAULT_COLORS.text &&
     (await shell.inputValue('#color-accent')) === theme.DEFAULT_COLORS.accent, 5000));
 
-  // closing the panel: X button, gear toggle, Escape
+  // closing the panel: its own button, the settings button, Escape
   await shell.click('#btn-drawer-close');
-  check('Panel X button closes the panel', !(await shell.isVisible('#drawer')) && (await until(async () => { const s = await winState(app); return s.view.width === s.bounds.width; }, 5000)));
-  await shell.click('#btn-settings');
-  await shell.click('#btn-settings');
-  check('Gear button toggles the panel closed', !(await shell.isVisible('#drawer')));
-  await shell.click('#btn-settings');
+  check('The panel\'s own button closes it', (await drawer(false)) && (await until(async () => { const s = await winState(app); return s.view.width === s.bounds.width; }, 5000)));
+  await gear();
+  await drawer(true);
+  await gear();
+  check('Settings button closes the panel too', await drawer(false));
+  await gear();
+  await drawer(true);
   await shell.press('body', 'Escape');
-  check('Escape closes the panel', !(await shell.isVisible('#drawer')));
+  check('Escape closes the panel', await drawer(false));
 
   // ---------- 5. navigation buttons ----------
-  check('Back is disabled on the first page', await shell.isDisabled('#btn-back'));
+  check('Back is disabled on the first page', await ytm.isDisabled('#ytmd-back'));
   await ytm.click('ytmusic-guide-entry-renderer:has-text("Explore")');
   await until(() => ytm.url().includes('/explore'), 10000);
-  check('Sidebar "Explore" works and enables Back', await until(() => shell.isEnabled('#btn-back'), 5000), ytm.url());
-  await shell.click('#btn-back');
+  check('Sidebar "Explore" works and enables Back', await until(() => ytm.isEnabled('#ytmd-back'), 5000), ytm.url());
+  await ytm.click('#ytmd-back');
   check('Back button goes back', await until(() => !ytm.url().includes('/explore'), 10000));
-  check('Forward becomes enabled', await until(() => shell.isEnabled('#btn-forward'), 5000));
-  await shell.click('#btn-forward');
+  check('Forward becomes enabled', await until(() => ytm.isEnabled('#ytmd-forward'), 5000));
+  await ytm.click('#ytmd-forward');
   check('Forward button goes forward', await until(() => ytm.url().includes('/explore'), 10000));
-  await shell.click('#btn-home');
+  // (Home and Reload are in the bar behind the page, for when the page is not up.)
+  await shell.evaluate(() => document.getElementById('btn-home').click());
   check('Home button returns to the home page', await until(() => /music\.youtube\.com\/?$/.test(ytm.url()), 15000), ytm.url());
   await until(() => ytm.evaluate(() => Boolean(document.querySelector('ytmusic-nav-bar'))), 30000);
   await ytm.evaluate(() => { window.__ytmdMarker = 1; });
-  await shell.click('#btn-reload');
+  await shell.evaluate(() => document.getElementById('btn-reload').click());
   check('Reload button reloads the page', await until(() => ytm.evaluate(() => window.__ytmdMarker === undefined && Boolean(document.querySelector('ytmusic-nav-bar'))), 30000));
   check('Layout and colors are re-applied after reload', await until(async () => (await ytmVar(ytm, '--app-accent')) === theme.DEFAULT_COLORS.accent, 10000));
 
@@ -259,7 +292,7 @@ async function main() {
   await require('./pick-song')(ytm);
   const song = await waitForSong(ytm);
   if (!song) {
-    note('Playback checks', 'no song started within 2 minutes (adverts or network), so player-bar checks were not run');
+    note('Playback checks', 'no song started within 4 minutes (adverts or network), so player-bar checks were not run');
   } else {
     await sleep(1500);
     check('A song plays', !(await video(ytm)).paused, await trackTitle(ytm));
@@ -392,23 +425,26 @@ async function main() {
   }
 
   // ---------- 9. things remembered between launches ----------
-  await shell.click('#btn-settings');
+  await gear();
   await shell.click('.preset[data-id="rose"]');
   await shell.fill('#color-accent', '#12cc88');
   await shell.click('#btn-drawer-close');
-  const target = { x: 140, y: 90, width: 1111, height: 777 };
+  const target = { x: -5900, y: 90, width: 1111, height: 777 };
   await app.evaluate(({ BrowserWindow }, b) => BrowserWindow.getAllWindows()[0].setBounds(b), target);
   await sleep(1200);
   const closed = new Promise((resolve) => app.once('close', resolve));
-  await shell.click('#btn-close');
+  const size = (await winState(app)).bounds;
+  await app.evaluate(({ BrowserWindow }) => { setTimeout(() => BrowserWindow.getAllWindows()[0].close(), 100); });
   const didClose = await Promise.race([closed.then(() => true), sleep(10000).then(() => false)]);
-  check('Close button closes the app', didClose);
+  check('Closing the window closes the app', didClose);
   if (!didClose) await app.close();
+  // (Test windows always open off the screen, so the place is checked in the settings file.)
+  const kept = JSON.parse(fs.readFileSync(path.join(profile, 'ytm-desktop.json'), 'utf8')).window;
 
   ({ app, shell, ytm } = await launch());
   const s2 = await winState(app);
-  check('Window size and position are remembered', ['x', 'y', 'width', 'height'].every((k) => s2.bounds[k] === target[k]), JSON.stringify(s2.bounds));
-  check('Colors are remembered', (await ytmVar(ytm, '--app-accent')) === '#12cc88' && (await ytmVar(ytm, '--app-bg')) === '#1b1218' && (await shellVar(shell, '--app-accent')) === '#12cc88');
+  check('Window size and position are remembered', ['width', 'height'].every((k) => s2.bounds[k] === size[k]) && kept.x === size.x && kept.y === size.y, JSON.stringify([size, s2.bounds, kept]));
+  check('Colors are remembered', (await ytmVar(ytm, '--app-accent')) === '#12cc88' && (await ytmVar(ytm, '--app-bg')) === theme.PRESETS.find((p) => p.id === 'rose').background && (await shellVar(shell, '--app-accent')) === '#12cc88');
   const cookies = await app.evaluate(({ session }) => session.defaultSession.cookies.get({ domain: '.youtube.com' }).then((c) => c.filter((x) => !x.session).length));
   check('Site cookies are kept on disk between launches (what keeps a sign-in remembered)', cookies > 0, `${cookies} saved cookies`);
   const ua = await ytm.evaluate(() => navigator.userAgent);

@@ -43,9 +43,8 @@ const colorOf = (ytm, value) =>
   const { app, ytm, attempt } = started;
   check('YouTube Music showed its newer player bar', true, attempt > 1 ? `after ${attempt} starts` : 'reusing the saved test profile');
 
-  // Colours: readable on a light preset, the accent where the app puts it.
-  const accent = await colorOf(ytm, 'var(--app-accent)');
-  const text = await colorOf(ytm, 'var(--app-text)');
+  // Colours: readable on a light preset.
+  const [text, accent] = [await colorOf(ytm, 'var(--app-text)'), await colorOf(ytm, 'var(--app-accent)')];
   const seen = await ytm.evaluate(() => {
     const css = (sel) => getComputedStyle(document.querySelector(sel));
     return {
@@ -56,7 +55,7 @@ const colorOf = (ytm, value) =>
     };
   });
   check('The title is in your text colour', seen.title === text, `${seen.title} (text ${text})`);
-  check('Play / pause is the accent circle', seen.play === accent, seen.play);
+  check('Play / pause is a block in your accent colour', seen.play === accent, seen.play);
   check('The other buttons are readable (not white)', seen.next !== 'rgb(255, 255, 255)', seen.next);
   await ytm.screenshot({ path: path.join(__dirname, 'out', '21-newer-bar.png') });
 
@@ -79,7 +78,7 @@ const colorOf = (ytm, value) =>
   check('The spectrum moves along the top of the bar, inside it', Boolean(viz) && viz.inside && viz.overLine, JSON.stringify(viz));
   const glow = await vizGlow(ytm);
   const sum = (c) => c[0] + c[1] + c[2];
-  check('The whole line glows in the accent colour', glow.halves.every((n) => n > 0), `${glow.halves.join(' / ')} lit pixels in the left / right half`);
+  check('The whole line is in the accent colour', glow.halves.every((n) => n > 0), `${glow.halves.join(' / ')} lit pixels in the left / right half`);
   check('The seek ball is a darker shade of the accent', sum(glow.ball) < sum(glow.accent) - 30, `ball rgb(${glow.ball.join(', ')}), accent rgb(${glow.accent.join(', ')})`);
   await ytm.screenshot({ path: path.join(__dirname, 'out', '22-newer-bar-spectrum.png'), clip: await ytm.evaluate(() => { const b = document.querySelector('ytmusic-miniplayer').getBoundingClientRect(); return { x: b.x, y: b.y - 10, width: b.width, height: b.height + 10 }; }) });
 

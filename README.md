@@ -29,8 +29,9 @@ Double-click **YTM Desktop** on the desktop (or find it in the Start menu).
 
 ## What is where
 
-- **Top bar**: back / forward / reload / home, the colors button (sun-shaped
-  icon), then minimize, maximize and close.
+- **Top bar**: YouTube Music's own bar, which also moves the window: back and
+  forward beside the logo, the search box, the settings button, then minimize,
+  maximize and close.
 - **Left**: Home, Explore, Library and your playlists.
 - **Bottom bar**: track art, title and artist on the left with the **Album**
   button beside them; previous, play/pause, next and the seek bar in the middle;
@@ -47,28 +48,29 @@ Double-click **YTM Desktop** on the desktop (or find it in the Start menu).
 
 ## Change the colors
 
-Click the colors button in the top bar. Pick a preset, or click the round
+Click the settings button in the top bar. Pick one of the 18 presets, or click the
 swatches next to Accent, Background and Text to choose your own. Changes show
-immediately and are remembered. **Reset to default** undoes everything.
+immediately and are remembered. **Reset colors** undoes everything.
 
 ## Extras
 
-In the colors panel, under **Style**:
+In the settings panel, under **Look** and **CD**:
 
-- **Glass background**: a glossy, see-through look. Your desktop shows blurred
-  behind the app and the panels become tinted glass. Switches instantly.
-- **3D album case**: the small album picture at the bottom right (shown while
+- **Glass background**: your desktop shows blurred behind the app, tinted with
+  your colours. Switches instantly. (Windows itself makes it solid while Energy
+  Saver is on or "Transparency effects" is off in its settings.)
+- **3D case while browsing**: the small album picture at the bottom right (shown while
   you browse during a song) becomes a CD case. It turns by itself while music
-  plays (slowly while paused); drag it to turn or tilt it; click it to open the
+  plays and comes to rest when you pause; drag it to turn or tilt it; click it to open the
   full player.
-- **Spectrum seek bar**: the song's progress bar becomes a soft, glowing live
+- **Spectrum seek bar**: the song's progress bar becomes a live
   spectrum of the music. Bars along its whole length (low notes on the left,
   high notes on the right) rise and fall smoothly with the sound; the whole line
-  glows in your accent colour, and the seek ball, a darker shade, shows where the
+  is in your accent colour, and the seek ball, a darker shade, shows where the
   song is. The sound is read live as it
   plays; nothing is downloaded, saved or sent. Clicking and dragging the bar
   still seeks.
-- **CD animation**: how the CD moves by itself, from a dropdown: Spin, Sway,
+- **Movement**: how the CD moves by itself, from a dropdown: Spin, Sway,
   Float, Flip, Tumble or Still. You can still drag it to turn it in every one.
 - **CD color**: Smoke, Clear, Accent, Pearl, Midnight or Holo, for both 3D cases.
 
@@ -91,9 +93,9 @@ Always on:
 - **Lyrics**: open the Lyrics tab on the now-playing page. With timed lyrics
   from LRCLIB (https://lrclib.net) the line being sung lights up in your accent
   colour and the lines glide along with the song; click a line to jump there,
-  scroll to look around. **Karaoke lyrics** (Colors panel > Style, on by
-  default) light the sung line up word by word instead, with a glow, like
-  karaoke. LRCLIB times lines, not words, so each word's moment is estimated
+  scroll to look around. **Karaoke lyrics** (settings panel > Look, on by
+  default) light the sung line up word by word instead, like karaoke. During a
+  gap in the singing, three dots pulse. LRCLIB times lines, not words, so each word's moment is estimated
   from the line's length and the time until the next line. When LRCLIB only has timing for another version of the
   song (a different length, like a radio edit), that timing is used: it is
   usually within a second. Songs without any timing show the same large text,
@@ -148,10 +150,10 @@ Node.js is bundled in `.tools\node` (not installed system-wide). From this folde
 ```
 
 The tests share `test/helpers.js` (waiting, PASS / FAIL lines, adverts, starting
-the app on a throwaway profile in `test/out`).
+the app on a throwaway profile in `test/out`). Their windows open off the screen.
 
-Code layout: `src/main.js` (window, settings, saving), `src/shell.*` (top bar and
-colors panel), `src/ytm-style.css` (layout and colors applied to the page),
+Code layout: `src/main.js` (window, settings, saving), `src/shell.*` (settings
+panel, and the bar shown when YouTube Music is not up), `src/ytm-style.css` (layout and colors applied to the page),
 `src/ytm-preload.js` (everything added to the page: Album button, disc and CD
 cases, lyrics, spectrum seek bar), `src/theme.js` (presets, CD styles and
 animations, colour variables), `src/lyrics.js` (the LRCLIB lookup), `src/discord.js`

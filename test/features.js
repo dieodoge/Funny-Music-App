@@ -49,7 +49,7 @@ async function waitForSong(ytm) {
         const v = document.querySelector('video');
         return !(ad && ad.offsetParent) && !document.querySelector('ytmusic-player .ad-showing') && !/after ad/i.test(bar.textContent) && v && v.duration > 0 && bar.querySelector('#progress-bar').offsetParent !== null;
       }),
-    120000,
+    240000,
     1000,
   );
 }
@@ -61,7 +61,7 @@ async function waitForSong(ytm) {
 
   // ---------- spinning mini album art ----------
   await until(() => ytm.evaluate(() => Boolean(document.querySelector('ytmusic-browse-response ytmusic-play-button-renderer'))), 30000);
-  await require('./pick-song')(ytm);
+  await require('./pick-song')(ytm, 'beach house wildflower depression cherry'); // (a song, not a video)
   await waitForSong(ytm);
   const songMode = await require('./pick-song').preferSong(ytm);
   check('Test is playing a song (not a music video)', Boolean(songMode), songMode === 'simulated' ? 'YouTube only offered videos signed out; song layout simulated' : 'real song');
@@ -149,14 +149,15 @@ async function waitForSong(ytm) {
     const host = document.getElementById('ytmd-case');
     if (!host || host.hidden) return { shown: false, on: document.documentElement.hasAttribute('ytmd-case-on') };
     const r = host.getBoundingClientRect();
-    const t = host.querySelector('.box').style.transform;
+    const box = host.shadowRoot.querySelector('[part=box]');
+    const t = box.style.transform;
     const y = Number((t.match(/rotateY\(([-0-9.]+)deg\)/) || [])[1]);
     const x = Number((t.match(/rotateX\(([-0-9.]+)deg\)/) || [])[1]);
     return { shown: r.width > 0, on: document.documentElement.hasAttribute('ytmd-case-on'), x, y, cx: r.x + r.width / 2, cy: r.y + r.height / 2,
       art: host.querySelector('.front img').src, title: host.querySelector('.back b').textContent, faces: host.querySelectorAll('.face').length,
-      depth: getComputedStyle(host.querySelector('.box')).transformStyle, flatOpacity: getComputedStyle(document.querySelector('ytmusic-player')).opacity };
+      depth: getComputedStyle(box).transformStyle, flatOpacity: getComputedStyle(document.querySelector('ytmusic-player')).opacity };
   });
-  await shell.click('#btn-settings');
+  await ytm.click('#ytmd-settings');
   await shell.click('#toggle-case3d');
   const c1 = await until(async () => { const c = await caseState(); return c.shown ? c : null; }, 6000);
   check('3D case switch shows the CD case instead of the disc', Boolean(c1) && c1.on && c1.flatOpacity === '0' && c1.faces === 6 && c1.depth === 'preserve-3d', c1 ? `${c1.faces} faces` : 'not shown');
@@ -184,21 +185,25 @@ async function waitForSong(ytm) {
   check('Switching the case off brings the flat disc back', await until(async () => { const c = await caseState(); const m = await mini(); return !c.shown && !c.on && m.radius === '50%'; }, 6000));
 
   // ---------- glass background ----------
-  const glassVars = () => ytm.evaluate(() => {
-    const cs = getComputedStyle(document.documentElement);
-    return { glass: cs.getPropertyValue('--app-base').trim() === 'transparent' ? '1' : '0', base: cs.getPropertyValue('--app-base').trim(), html: cs.backgroundColor,
-      nav: getComputedStyle(document.querySelector('#nav-bar-background')).backgroundColor, scroller: getComputedStyle(document.querySelector('ytmusic-app-layout > #content')).position + '/' + getComputedStyle(document.querySelector('ytmusic-app-layout > #content')).overflowY, pageLayer: getComputedStyle(document.querySelector('ytmusic-browse-response, ytmusic-app-layout > #content > *')).backgroundColor,
-      panel: getComputedStyle(document.querySelector('ytmusic-app'), '::after').backgroundColor,
-      edge: getComputedStyle(document.querySelector('ytmusic-app'), '::after').borderTopWidth };
-  });
+  // How solid each layer is, from the window's own background up to the page's main panel (0 to 1).
+  const layers = async () => {
+    const colors = {
+      ...(await shell.evaluate(() => ({ html: getComputedStyle(document.documentElement).backgroundColor, window: getComputedStyle(document.body).backgroundColor }))),
+      ...(await ytm.evaluate(() => {
+        const color = (selector, pseudo) => getComputedStyle(document.querySelector(selector), pseudo).backgroundColor;
+        return { page: color('html'), content: color('ytmusic-browse-response, ytmusic-app-layout > #content > *'), panel: color('ytmusic-app', '::after') };
+      })),
+    };
+    return Object.fromEntries(Object.entries(colors).map(([name, c]) => [name, c === 'rgba(0, 0, 0, 0)' ? 0 : Number((c.match(/\/ ([\d.]+)\)$/) || [0, 1])[1])]));
+  };
   const before = await main(app);
   await ytm.evaluate(() => { window.__ytmdSamePage = 1; });
   await shell.click('#toggle-glass');
-  const g = await until(async () => { const v = await glassVars(); return v.glass === '1' ? v : null; }, 6000);
-  check('Glass switch makes the page see-through', Boolean(g) && g.base === 'transparent' && g.html === 'rgba(0, 0, 0, 0)' && Number((g.nav.match(/[\d.]+(?=\)$)/) || [1])[0]) < 0.5 && g.pageLayer === 'rgba(0, 0, 0, 0)', JSON.stringify(g));
-  check('In glass mode the page scrolls inside the main panel', Boolean(g) && g.scroller === 'fixed/auto', g ? g.scroller : '');
-  const alpha = g ? Number((g.panel.match(/[\d.]+(?=\)$)/) || [1])[0]) : 1;
-  check('Panels are lightly tinted glass with a bright edge', Boolean(g) && alpha > 0.05 && alpha < 0.5 && g.edge === '1px', g ? g.panel : '');
+  // Thin tints of the chosen colours over the blurred desktop, and nothing solid on the way.
+  const glass = await until(async () => { const l = await layers(); return l.window < 0.4 && l.panel < 0.4 && !l.html && !l.page && !l.content ? l : null; }, 6000);
+  check('Glass switch lets most of the desktop through, in a tint', Boolean(glass) && glass.window > 0 && glass.panel > 0, JSON.stringify(glass || (await layers())));
+  const scroller = await ytm.evaluate(() => { const cs = getComputedStyle(document.querySelector('ytmusic-app-layout > #content')); return cs.position + '/' + cs.overflowY; });
+  check('The page scrolls inside the main panel', scroller === 'fixed/auto', scroller);
   // The tab bar that sticks while scrolling (Library, Explore) is never plain black.
   const tabBar = () => ytm.evaluate(() => {
     const t = document.createElement('ytmusic-tabs');
@@ -210,8 +215,7 @@ async function waitForSong(ytm) {
     return r;
   });
   const tb = await tabBar();
-  check('Glass: the sticky tab bar is frosted and flush with the panel top', tb.bg !== 'rgb(0, 0, 0)' && /[,/] 0\.\d+\)$/.test(tb.bg) && tb.top === '0px', JSON.stringify(tb));
-  check('Title bar and settings panel go glass, tinted with the chosen colors', await shell.evaluate(() => document.documentElement.classList.contains('glass') && getComputedStyle(document.body).backgroundImage.includes('gradient') && getComputedStyle(document.documentElement).backgroundColor === 'rgba(0, 0, 0, 0)'));
+  check('The sticky tab bar is flush with the panel top, in its colour', tb.bg !== 'rgb(0, 0, 0)' && /[,/] 0\.\d+\)$/.test(tb.bg) && tb.top === '0px', JSON.stringify(tb));
   const during = await main(app);
   check('Window stays resizable and in place', during.resizable && during.count === 1 && ['x', 'y', 'width', 'height'].every((k) => during.bounds[k] === before.bounds[k]));
   check('Music keeps playing through the switch (no reload)', await ytm.evaluate(() => window.__ytmdSamePage === 1 && !document.querySelector('video').paused));
@@ -220,7 +224,7 @@ async function waitForSong(ytm) {
   check('Glass choice is saved', saved.glass === true);
   await ytm.screenshot({ path: path.join(out, '12-glass.png'), omitBackground: true, timeout: 10000 }).catch(() => {});
   await shell.click('#toggle-glass');
-  check('Switching glass off returns the solid look', await until(async () => { const v = await glassVars(); return v.glass === '0' && v.base !== 'transparent' && v.html !== 'rgba(0, 0, 0, 0)'; }, 6000));
+  check('Switching glass off returns the solid look', await until(async () => (await layers()).window === 1, 6000));
   const tbSolid = await tabBar();
   check('Solid: the sticky tab bar uses the panel colour, not black', tbSolid.bg !== 'rgb(0, 0, 0)' && tbSolid.bg !== 'rgba(0, 0, 0, 0)', JSON.stringify(tbSolid));
   await shell.click('#btn-drawer-close');
@@ -258,7 +262,8 @@ async function waitForSong(ytm) {
     check('YouTube Music still sees the Chrome identity afterwards', /Chrome\//.test(ua) && !/Firefox/.test(ua), ua);
   }
 
-  await app.close();
+  // (Closing can hang after a visit to Google's sign-in page.)
+  await Promise.race([app.close().catch(() => {}), sleep(10000)]);
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

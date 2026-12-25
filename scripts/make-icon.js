@@ -1,4 +1,4 @@
-// Draws the app icon (a rounded violet tile with four sound bars) and writes
+// Draws the app icon (a CD with a play sign in its middle) and writes
 // assets/icon.png and assets/icon.ico, and the taskbar preview's previous / play /
 // pause / next icons in assets/thumbar. No dependencies; run: node scripts/make-icon.js
 const fs = require('fs');
@@ -52,27 +52,33 @@ function inRoundRect(x, y, x0, y0, x1, y1, r) {
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
 }
 
-function colorAt(x, y) {
-  if (!inRoundRect(x, y, 0.04, 0.04, 0.96, 0.96, 0.22)) return null;
-  const bars = [
-    [0.235, 0.5, 0.335, 0.74],
-    [0.378, 0.38, 0.478, 0.74],
-    [0.522, 0.26, 0.622, 0.74],
-    [0.665, 0.44, 0.765, 0.74],
-  ];
-  for (const [x0, y0, x1, y1] of bars) {
-    if (inRoundRect(x, y, x0, y0, x1, y1, 0.05)) return [16, 14, 28];
-  }
-  const t = (x + y) / 2; // diagonal gradient
-  return [Math.round(160 - 50 * t), Math.round(140 - 40 * t), Math.round(255 - 20 * t)];
-}
-
 // Is point (x, y) inside the triangle a, b, c (each [x, y])?
 function inTriangle(x, y, a, b, c) {
   const side = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
   const s = [side(a, b), side(b, c), side(c, a)];
   return s.every((v) => v >= 0) || s.every((v) => v <= 0);
 }
+
+// The colours a CD throws back, clockwise from the top.
+const SHINE = [[255, 194, 148], [255, 146, 170], [196, 143, 245], [131, 168, 255], [128, 224, 206], [233, 240, 164]];
+
+const discAt = (size) => (x, y) => {
+  const r = Math.hypot(x - 0.5, y - 0.5);
+  if (r > 0.485) return null;
+  // The middle and its play sign are larger in the small sizes, where they would vanish.
+  const small = size <= 32;
+  const s = small ? 0.12 : 0.1;
+  if (inTriangle(x, y, [0.5 - s * 0.68, 0.5 - s], [0.5 + s * 1.16, 0.5], [0.5 - s * 0.68, 0.5 + s])) return [255, 255, 255];
+  if (r < (small ? 0.24 : 0.215)) return [27, 23, 48];
+  const turn = Math.atan2(x - 0.5, 0.5 - y) / (2 * Math.PI) + 1; // 1 at the top, growing clockwise
+  const at = turn * SHINE.length;
+  const from = SHINE[Math.floor(at) % SHINE.length];
+  const to = SHINE[(Math.floor(at) + 1) % SHINE.length];
+  // Two streaks of light, opposite each other, and a rim that shows on a light taskbar.
+  const streak = Math.abs((((turn * 2) % 1) + 1) % 1 - 0.27) < 0.055 ? 0.42 : 0;
+  const rim = r > 0.468 ? 0.8 : 1;
+  return from.map((v, i) => { const c = v + (to[i] - v) * (at % 1); return (c + (255 - c) * streak) * rim; });
+};
 
 function render(size, colorAt) {
   const ss = 4;
@@ -128,7 +134,7 @@ function ico(images) {
 const dir = path.join(__dirname, '..', 'assets');
 fs.mkdirSync(dir, { recursive: true });
 const sizes = [256, 64, 48, 32, 24, 16];
-const images = sizes.map((size) => ({ size, data: render(size, colorAt) }));
+const images = sizes.map((size) => ({ size, data: render(size, discAt(size)) }));
 fs.writeFileSync(path.join(dir, 'icon.png'), images[0].data);
 fs.writeFileSync(path.join(dir, 'icon.ico'), ico(images));
 console.log('wrote assets/icon.png and assets/icon.ico');

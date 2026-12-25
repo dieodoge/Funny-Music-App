@@ -1,5 +1,5 @@
 // Runs inside the YouTube Music page (in its own JavaScript world). It adds the
-// app's extras on top of the page: the "View full album" button, the spinning
+// app's extras on top of the page: the buttons in the top bar, the "View full album" button, the spinning
 // mini disc and the 3D CD case, the CD on the now-playing page, the spectrum
 // seek bar and the synced lyrics. Each part is described in its own section.
 
@@ -37,6 +37,15 @@ function safely(fn) {
   } catch {
     /* the page is mid-update */
   }
+}
+
+// The CD and the spectrum are drawn at most about 60 times a second, however fast
+// the screen is, and both in the same frame (every callback of a frame gets its time).
+let drawnAt = 0;
+function skipFrame(now) {
+  if (now !== drawnAt && now - drawnAt < 12) return true;
+  drawnAt = now;
+  return false;
 }
 
 // YouTube Music has two player bar designs and tries the newer one out on some
@@ -107,24 +116,7 @@ function buildButton() {
   const button = document.createElement('button');
   button.id = BUTTON_ID;
   button.type = 'button';
-
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const outer = document.createElementNS(SVG_NS, 'circle');
-  outer.setAttribute('cx', '12');
-  outer.setAttribute('cy', '12');
-  outer.setAttribute('r', '8.5');
-  const inner = document.createElementNS(SVG_NS, 'circle');
-  inner.setAttribute('cx', '12');
-  inner.setAttribute('cy', '12');
-  inner.setAttribute('r', '2.2');
-  svg.append(outer, inner);
-
-  const label = document.createElement('span');
-  label.textContent = 'Album';
-
-  button.append(svg, label);
+  button.textContent = 'Album';
   button.addEventListener('click', (event) => {
     event.stopPropagation();
     const target = albumTarget();
@@ -162,6 +154,67 @@ function sync() {
     button.title = tip;
     button.setAttribute('aria-label', tip);
   }
+}
+
+// ---------- the app's buttons in the page's top bar ----------
+//
+// The page fills the whole window, so its own top bar is the window's title bar
+// too: Back and Forward sit beside the logo, the settings button beside the window
+// buttons that Windows draws. Once they are in place the app is told (bar:ready).
+
+const barState = { canGoBack: false, canGoForward: false, drawer: false, update: '' };
+ipcRenderer.on('ytmd-bar', (_event, state) => {
+  Object.assign(barState, state);
+  safely(syncBar);
+});
+
+function barButton(id, label, channel, path) {
+  const button = document.createElement('button');
+  button.id = id;
+  button.type = 'button';
+  button.className = 'ytmd-bar-button';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  if (path) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const line = document.createElementNS(SVG_NS, 'path');
+    line.setAttribute('d', path);
+    svg.append(line);
+    button.append(svg);
+  } else {
+    button.textContent = label;
+  }
+  button.addEventListener('click', () => ipcRenderer.send(channel));
+  return button;
+}
+
+let barButtons = null;
+function syncBar() {
+  const left = document.querySelector('ytmusic-nav-bar .left-content');
+  const right = document.querySelector('ytmusic-nav-bar .right-content');
+  if (!left || !right) return;
+  if (!barButtons) {
+    barButtons = {
+      back: barButton('ytmd-back', 'Back', 'nav:back', 'M14.5 6l-6 6 6 6'),
+      forward: barButton('ytmd-forward', 'Forward', 'nav:forward', 'M9.5 6l6 6-6 6'),
+      update: barButton('ytmd-update', 'Restart to update', 'update:install'),
+      settings: barButton('ytmd-settings', 'Settings', 'drawer:toggle', 'M4 8h9M19 8h1M4 16h1M11 16h9M16 5.5v5M8 13.5v5'),
+    };
+  }
+  const { back, forward, update, settings } = barButtons;
+  if (forward.parentElement !== left) left.append(back, forward);
+  if (settings.parentElement !== right) {
+    right.append(update, settings);
+    ipcRenderer.send('bar:ready');
+  }
+  back.disabled = !barState.canGoBack;
+  forward.disabled = !barState.canGoForward;
+  settings.setAttribute('aria-expanded', String(barState.drawer));
+  update.hidden = !barState.update;
+  update.title = `Version ${barState.update} is ready. It also installs by itself when you close the app.`;
+  document.documentElement.toggleAttribute('ytmd-drawer', barState.drawer);
 }
 
 // ---------- small visual helpers used by the stylesheet ----------
@@ -217,11 +270,9 @@ let noPictureSince = 0;
 function checkVideoPicture() {
   const player = document.querySelector('ytmusic-player');
   if (!player) return;
-  const area = player.querySelector('#song-video');
   const media = player.querySelector('video');
   const advert = player.querySelector('.html5-video-player.ad-showing');
-  const areaShown = Boolean(area && area.getClientRects().length);
-  const missing = areaShown && !advert && media && media.videoWidth === 0;
+  const missing = videoAreaShown() && !advert && media && media.videoWidth === 0;
   if (!missing) {
     noPictureSince = 0;
     if (player.hasAttribute('ytmd-no-video')) player.removeAttribute('ytmd-no-video');
@@ -250,7 +301,7 @@ function advertShowing() {
 // ---------- 3D CD case (optional, replaces the flat spinning disc) ----------
 
 const CASE_SPIN = 26; // degrees per second while music plays
-const spin = { el: null, box: null, y: -28, x: 10, speed: CASE_SPIN, dragging: false, moved: 0, last: 0, frame: 0, clock: 0, lift: 0, roll: 0, restY: -24, restX: 10 };
+const spin = { el: null, box: null, y: -28, x: 10, speed: CASE_SPIN, dragging: false, moved: 0, last: 0, frame: 0, clock: 0, lift: 0, roll: 0, turn: '', restY: -24, restX: 10 };
 
 function el(tag, className) {
   const node = document.createElement(tag);
@@ -262,7 +313,15 @@ function buildCase() {
   const host = el('div');
   host.id = 'ytmd-case';
   host.title = 'Drag to turn - click to open the player';
-  const box = el('div', 'box');
+  // The parts that move every frame live in a shadow root. YouTube Music's own style
+  // rules react to every style change they can see (11 to 20 ms each with a song
+  // loaded), and they cannot see in there. The faces are slotted into the turning box.
+  const box = el('div');
+  box.setAttribute('part', 'box');
+  box.append(el('slot'));
+  const shadow = el('div');
+  shadow.setAttribute('part', 'shadow');
+  host.attachShadow({ mode: 'open' }).append(shadow, box);
 
   const front = el('div', 'face front');
   front.append(el('div', 'hinge'), el('img'));
@@ -276,9 +335,8 @@ function buildCase() {
       if (img.src) brokenArt.add(img.src);
     });
   }
-  box.append(front, back);
-  for (const side of ['left', 'right', 'top', 'bottom']) box.append(el('div', `face side ${side}`));
-  host.append(el('div', 'shadow'), box);
+  host.append(front, back);
+  for (const side of ['left', 'right', 'top', 'bottom']) host.append(el('div', `face side ${side}`));
 
   host.addEventListener('pointerdown', (event) => {
     spin.dragging = true;
@@ -286,6 +344,7 @@ function buildCase() {
     host.classList.add('dragging');
     host.setPointerCapture(event.pointerId);
     event.preventDefault();
+    wakeCase();
   });
   host.addEventListener('pointermove', (event) => {
     if (!spin.dragging) return;
@@ -315,6 +374,7 @@ function buildCase() {
 
   spin.el = host;
   spin.box = box;
+  spin.shadow = shadow;
   return host;
 }
 
@@ -338,19 +398,30 @@ const CASE_MOTIONS = {
   still: () => ({ y: spin.restY, x: spin.restX }),
 };
 
+// Starts the turning (it stops by itself once the case is at rest).
+function wakeCase() {
+  if (spin.frame || !spin.el || spin.el.hidden) return;
+  spin.last = 0;
+  spin.frame = requestAnimationFrame(turnCase);
+}
+
 function turnCase(now) {
   spin.frame = 0;
   if (!spin.el || spin.el.hidden) return;
+  if (skipFrame(now)) {
+    spin.frame = requestAnimationFrame(turnCase);
+    return;
+  }
   const dt = Math.min(0.1, (now - (spin.last || now)) / 1000);
   spin.last = now;
   const playing = document.documentElement.hasAttribute('ytmd-playing');
-  // Full pace while music plays; a slow idle movement while paused.
-  spin.clock += dt * (playing ? 1 : 0.25);
+  // Paused: it glides to a stop where it is.
+  if (playing) spin.clock += dt;
   const motion = CASE_MOTIONS[options.cdMotion];
   if (spin.dragging) {
     /* the pointer handlers turn it */
   } else if (!motion) {
-    const target = playing ? CASE_SPIN : CASE_SPIN * 0.25;
+    const target = playing ? CASE_SPIN : 0;
     // Ease from a flick (or a stop) back to the steady turning speed.
     spin.speed += (target - spin.speed) * Math.min(1, dt * 2.2);
     spin.y += spin.speed * dt;
@@ -367,13 +438,20 @@ function turnCase(now) {
     spin.lift += ((aim.lift || 0) - spin.lift) * k;
     spin.roll += ((aim.roll || 0) - spin.roll) * k;
   }
-  spin.box.style.transform = `translateY(${(-spin.lift).toFixed(2)}px) rotateX(${spin.x.toFixed(2)}deg) rotateY(${spin.y.toFixed(2)}deg) rotateZ(${spin.roll.toFixed(2)}deg)`;
-  // The shadow shrinks and fades a little as the case rises.
-  const lift = spin.lift.toFixed(1);
-  if (spin.el.style.getPropertyValue('--lift') !== lift) spin.el.style.setProperty('--lift', lift);
-  spin.frame = requestAnimationFrame(turnCase);
+  const turn = `translateY(${(-spin.lift).toFixed(2)}px) rotateX(${spin.x.toFixed(2)}deg) rotateY(${spin.y.toFixed(2)}deg) rotateZ(${spin.roll.toFixed(2)}deg)`;
+  const resting = dt > 0 && turn === spin.turn; // (the first frame after waking has moved nothing yet)
+  if (resting && !playing) spin.speed = 0; // else every regular check nudges it on a little
+  if (!resting) {
+    spin.turn = turn;
+    spin.box.style.transform = turn;
+    // The shadow shrinks and fades a little as the case rises.
+    spin.shadow.style.transform = `scale(${(1 - spin.lift / 45).toFixed(3)})`;
+    spin.shadow.style.opacity = (1 - spin.lift / 30).toFixed(3);
+  }
+  const following = now < (spin.followUntil || 0);
+  if (!resting || spin.dragging || following || (playing && options.cdMotion !== 'still')) spin.frame = requestAnimationFrame(turnCase);
   // Briefly after a layout change the panels are still gliding: keep up with them.
-  if (now < (spin.followUntil || 0)) {
+  if (following) {
     safely(() => {
       syncCase();
       syncPageCd();
@@ -545,7 +623,7 @@ function syncCase() {
   }
 
   // Sit where the page puts its small player when it shows one (so the case
-  // follows it when the window or the Colors panel changes the space);
+  // follows it when the window or the settings panel changes the space);
   // otherwise keep to the bottom-right corner above the player bar.
   const size = 200;
   const spot = player && state === 'MINIPLAYER' ? player.getBoundingClientRect() : null;
@@ -593,10 +671,7 @@ function syncCase() {
 
   if (host.hidden) host.hidden = false;
   root.setAttribute('ytmd-case-on', '');
-  if (!spin.frame) {
-    spin.last = 0;
-    spin.frame = requestAnimationFrame(turnCase);
-  }
+  wakeCase();
 }
 
 let queued = false;
@@ -613,10 +688,9 @@ function scheduleSync() {
 //
 // The seek bar becomes a live spectrum of the music: soft bars along its whole
 // length, low notes on the left and high notes on the right, every one rising
-// and falling with the sound. Each bar eases up quickly and settles slowly, at
-// the screen's own frame rate, so the line moves smoothly. The whole line glows
-// in the accent colour; the seek bar's own ball, a darker shade, shows where the
-// song is. The sound is read live as it plays (nothing is downloaded, saved or
+// and falling with the sound. Each bar eases up quickly and settles slowly, so the
+// line moves smoothly. The seek bar's own ball, a darker shade of the accent, shows
+// where the song is. The sound is read live as it plays (nothing is downloaded, saved or
 // sent), and the seek bar still works underneath.
 
 const VIZ_ID = 'ytmd-viz';
@@ -636,10 +710,9 @@ const viz = {
   level: 0,
   last: 0,
   frame: 0,
-  idle: 0, // the slow check while paused and still
   advert: false, // an advert is playing (the spectrum steps aside)
   accent: '#8b7cf6',
-  colorsAt: 0,
+  width: 0, // of the seek bar; 0 while there is nothing to draw on
 };
 
 // Sends the music through a Web Audio analyser on its way to the speakers. The
@@ -671,13 +744,8 @@ async function connectAudio(media) {
     viz.analyser = analyser;
     viz.data = new Uint8Array(analyser.frequencyBinCount);
     viz.media = media;
-    // Playing again starts the bars at once, not at the next slow check.
-    media.addEventListener('play', () => {
-      if (!viz.idle) return;
-      clearTimeout(viz.idle);
-      viz.idle = 0;
-      viz.frame = requestAnimationFrame(drawViz);
-    });
+    // Playing again starts the bars at once, not at the next check.
+    media.addEventListener('play', () => safely(syncViz));
   } catch {
     /* left as it was: the plain seek bar */
   } finally {
@@ -736,23 +804,17 @@ function stepBars(count, dt, playing) {
   }
 }
 
-function drawViz(now) {
-  viz.frame = 0;
-  const root = document.documentElement;
-  const media = viz.media;
-  const target = options.seekViz && viz.analyser && media && !viz.advert ? vizTarget() : null;
-  if (!target || document.hidden) {
-    if (viz.canvas) viz.canvas.hidden = true;
-    root.removeAttribute('ytmd-viz');
-    viz.last = 0;
-    return;
-  }
-  const dt = Math.min(0.1, (now - (viz.last || now)) / 1000);
-  viz.last = now;
-  if (now - viz.colorsAt > 1000) {
-    viz.accent = getComputedStyle(root).getPropertyValue('--app-accent').trim() || viz.accent;
-    viz.colorsAt = now;
-  }
+function hideViz() {
+  if (viz.canvas) viz.canvas.hidden = true;
+  document.documentElement.removeAttribute('ytmd-viz');
+  viz.width = 0;
+}
+
+// Puts the canvas over the seek bar that is showing. Reading the page's layout is
+// slow, so this runs with the regular checks and on a resize, not on every frame.
+function placeViz() {
+  const target = options.seekViz && viz.analyser && !viz.advert ? vizTarget() : null;
+  if (!target) return hideViz();
   if (!viz.canvas) {
     viz.canvas = document.createElement('canvas');
     viz.canvas.id = VIZ_ID;
@@ -767,29 +829,39 @@ function drawViz(now) {
   if (canvas.style.left !== left) canvas.style.left = left;
   if (canvas.style.top !== top) canvas.style.top = top;
   if (canvas.style.width !== width) canvas.style.width = width;
+  viz.width = box.width;
+  viz.accent = getComputedStyle(document.documentElement).getPropertyValue('--app-accent').trim() || viz.accent;
+  // The current loudness, readable from outside (the tests check the sound gets here).
+  canvas.dataset.level = viz.level.toFixed(2);
+  if (canvas.hidden) canvas.hidden = false;
+  document.documentElement.setAttribute('ytmd-viz', '');
+}
+
+function drawViz(now) {
+  viz.frame = 0;
+  if (!viz.width || document.hidden) {
+    viz.last = 0;
+    return;
+  }
+  if (skipFrame(now)) {
+    viz.frame = requestAnimationFrame(drawViz);
+    return;
+  }
+  const dt = Math.min(0.1, (now - (viz.last || now)) / 1000);
+  viz.last = now;
+  const canvas = viz.canvas;
   const dpr = devicePixelRatio || 1;
-  const W = Math.max(1, Math.round(box.width * dpr));
+  const W = Math.max(1, Math.round(viz.width * dpr));
   const H = Math.round(VIZ_HEIGHT * dpr);
   if (canvas.width !== W) canvas.width = W;
   if (canvas.height !== H) canvas.height = H;
-  const count = Math.max(24, Math.min(180, Math.floor(box.width / 4)));
-  stepBars(count, dt, !media.paused);
+  const count = Math.max(24, Math.min(180, Math.floor(viz.width / 4)));
+  const playing = !viz.media.paused;
+  stepBars(count, dt, playing);
   paintViz(canvas.getContext('2d'), W, H, dpr, count);
-  // The current loudness, readable from outside (the tests check the sound gets here).
-  const level = viz.level.toFixed(2);
-  if (canvas.dataset.level !== level) canvas.dataset.level = level;
-  canvas.hidden = false;
-  root.setAttribute('ytmd-viz', '');
-  // Every frame while anything is still moving; once paused and settled, only now and then.
-  const moving = !media.paused || viz.bars.some((h) => h > 0.01);
-  if (moving) {
-    viz.frame = requestAnimationFrame(drawViz);
-  } else {
-    viz.frame = viz.idle = setTimeout(() => {
-      viz.idle = 0;
-      viz.frame = requestAnimationFrame(drawViz);
-    }, 400);
-  }
+  // Paused and settled: nothing to draw until the next regular check.
+  if (playing || viz.bars.some((h) => h > 0.01)) viz.frame = requestAnimationFrame(drawViz);
+  else viz.last = 0;
 }
 
 function paintViz(g, W, H, dpr, count) {
@@ -807,23 +879,19 @@ function paintViz(g, W, H, dpr, count) {
 }
 
 // Called with the regular checks: connects the analyser once something plays,
-// and starts or stops the drawing.
+// places the canvas, and starts the drawing.
 function syncViz() {
-  if (!options.seekViz) {
-    if (viz.canvas) viz.canvas.hidden = true;
-    document.documentElement.removeAttribute('ytmd-viz');
-    return;
-  }
-  viz.advert = advertShowing(); // read here, twice a second, not on every frame
+  if (!options.seekViz) return hideViz();
+  viz.advert = advertShowing();
   const media = playerVideo();
   if (media && media !== viz.media && !media.paused) connectAudio(media);
-  if (viz.analyser && !viz.frame && !document.hidden) viz.frame = requestAnimationFrame(drawViz);
+  placeViz();
+  if (viz.width && !viz.frame && !document.hidden) viz.frame = requestAnimationFrame(drawViz);
 }
 
 // ---------- synced lyrics in the Lyrics tab ----------
 //
-// When the Lyrics tab is open the lyrics are shown large, over a blurred copy
-// of the album art. With timed lyrics (LRCLIB) the line being sung pops up in
+// When the Lyrics tab is open the lyrics are shown large. With timed lyrics (LRCLIB) the line being sung pops up in
 // the accent color, the view keeps it centred, and clicking a line jumps the
 // song there. Without timing the same look is used, scrolled by hand, with the
 // words from LRCLIB or from YouTube Music's own Lyrics tab.
@@ -989,38 +1057,12 @@ function flowPosition(time, duration) {
   const intro = Math.min(15, duration * 0.07);
   const outro = Math.min(20, duration * 0.08);
   const done = Math.max(0, Math.min(1, (time - intro) / Math.max(1, duration - intro - outro)));
-  let lo = 0;
-  let hi = lines.length - 1;
-  let at = 0;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (lines[mid].share <= done) {
-      at = mid;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
+  const at = Math.max(0, lines.findLastIndex((line) => line.share <= done));
   const next = at + 1 < lines.length ? lines[at + 1].share : 1;
   return at + (next > lines[at].share ? (done - lines[at].share) / (next - lines[at].share) : 0);
 }
 
-function lineAt(time) {
-  const lines = lyricState.lines;
-  let lo = 0;
-  let hi = lines.length - 1;
-  let found = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (lines[mid].time <= time) {
-      found = mid;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  return found;
-}
+const lineAt = (time) => lyricState.lines.findLastIndex((line) => line.time <= time);
 
 // The middle of a row, measured from the top of the list.
 const rowMiddle = (row) => row.offsetTop + row.offsetHeight / 2;
@@ -1141,8 +1183,7 @@ function tickLyrics() {
   lyricState.frame = setTimeout(tickLyrics, Math.max(0, Math.min(200, due)));
 }
 
-async function loadLyrics(track) {
-  const key = `${track.title}\n${track.artist}\n${Math.round(track.duration)}`;
+async function loadLyrics(track, key) {
   if (key === lyricState.key) return;
   lyricState.key = key;
   lyricState.status = 'loading';
@@ -1211,7 +1252,7 @@ function syncLyrics() {
         lyricState.key = ''; // looked up afresh even if it flips back to the same song
       }
     } else if (Date.now() - seen.at >= 700) {
-      loadLyrics(track);
+      loadLyrics(track, key);
     }
   }
 
@@ -1266,9 +1307,6 @@ function syncLyrics() {
     return;
   }
   const host = lyricState.el || buildLyrics();
-  const art = currentArt();
-  const artValue = art ? `url("${art.replace(/["\\\n]/g, '')}")` : 'none';
-  if (host.style.getPropertyValue('--ytmd-lyrics-art') !== artValue) host.style.setProperty('--ytmd-lyrics-art', artValue);
   if (host.parentElement !== tab) {
     tab.prepend(host);
     fillLines();
@@ -1306,18 +1344,29 @@ function start() {
       if (watchBar()) clearInterval(waitForBar);
     }, 500);
   }
-  // Runs a check every so often while the window is showing (or always).
-  const every = (ms, fn, always = false) =>
+  // Runs a check every so often while the window is showing.
+  const every = (ms, fn) =>
     setInterval(() => {
-      if (always || !document.hidden) safely(fn);
+      if (!document.hidden) safely(fn);
     }, ms);
 
+  const waitForTopBar = setInterval(() => {
+    safely(syncBar);
+    if (barButtons) clearInterval(waitForTopBar);
+  }, 100);
+
   // Safety net, and the page address (for album playlists) is not in the bar.
-  every(2000, sync);
+  every(2000, () => {
+    sync();
+    syncBar();
+  });
   scheduleSync();
 
-  // Move the CD case the moment the space changes (window resized, Colors panel).
-  window.addEventListener('resize', () => safely(() => spin.el && !spin.el.hidden && syncCase()));
+  // Move the CD case the moment the space changes (window resized, settings panel).
+  window.addEventListener('resize', () => {
+    safely(() => spin.el && !spin.el.hidden && syncCase());
+    if (viz.width) safely(placeViz);
+  });
 
   // In glass mode the page scrolls inside the main panel; a newly opened page
   // starts at its top, as it does when the whole window scrolls.
@@ -1371,11 +1420,24 @@ function start() {
       type,
       () => {
         markPlaying();
+        wakeCase();
         safely(reportPlayer);
       },
       true,
     );
   }
+  // Two songs can run on in one video without any of those events, and the checks below rest
+  // while the window is hidden: Discord would keep showing the song before.
+  let lookedAt = 0;
+  document.addEventListener(
+    'timeupdate',
+    () => {
+      if (!document.hidden || Date.now() - lookedAt < 5000) return;
+      lookedAt = Date.now();
+      safely(reportPlayer);
+    },
+    true,
+  );
   every(1000, () => {
     markPlaying();
     checkVideoPicture();

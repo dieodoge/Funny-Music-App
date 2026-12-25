@@ -43,9 +43,9 @@ const { check, finish } = report();
   const off = await state();
   check('Off by default: the plain seek bar', !off.on && !off.canvas && off.track !== 'rgba(0, 0, 0, 0)', off.track);
 
-  await shell.click('#btn-settings');
+  await ytm.click('#ytmd-settings');
   await shell.click('#toggle-seek-viz');
-  // (The Colors panel glides open meanwhile; wait until the seek bar has settled.)
+  // (The settings panel glides open meanwhile; wait until the seek bar has settled.)
   let last = null;
   const on = await until(async () => {
     const s = (last = await state());
@@ -74,17 +74,19 @@ const { check, finish } = report();
     }
     return seen.reduce((a, b) => a + b, 0) / seen.length;
   };
-  const full = await levels(2000);
+  const before = await levels(2000);
   await ytm.evaluate(() => { document.querySelector('ytmusic-player video').volume = 0.03; });
-  await sleep(800);
+  await sleep(1500); // (the bars settle slowly, and the number is noted twice a second)
   const quiet = await levels(2000);
   await ytm.evaluate(() => { document.querySelector('ytmusic-player video').volume = 1; });
+  await sleep(1500);
+  const full = Math.max(before, await levels(2000)); // (a song can start softly)
   check('The volume still controls the sound', quiet < full * 0.6, `loudness ${full.toFixed(2)} at full volume, ${quiet.toFixed(2)} turned down`);
 
-  // The whole line glows in the accent colour; the seek ball on it is a darker shade.
+  // The whole line is in the accent colour; the seek ball on it is a darker shade.
   const glow = await vizGlow(ytm);
   const sum = (c) => c[0] + c[1] + c[2];
-  check('The whole line glows in the accent colour', glow.halves.every((n) => n > 0), `${glow.halves.join(' / ')} lit pixels in the left / right half`);
+  check('The whole line is in the accent colour', glow.halves.every((n) => n > 0), `${glow.halves.join(' / ')} lit pixels in the left / right half`);
   check('The seek ball is a darker shade of the accent', sum(glow.ball) < sum(glow.accent) - 30 && glow.knob === glow.ballCss, `ball rgb(${glow.ball.join(', ')}) (knob ${glow.knob}), accent rgb(${glow.accent.join(', ')})`);
 
   // The whole line reacts: bar heights across each quarter of it, a moment apart.
@@ -107,16 +109,14 @@ const { check, finish } = report();
       return [0, 1, 2, 3].map((q) => Math.max(...tall.slice(q * quarter, (q + 1) * quarter)));
     });
   const motion = [];
-  for (let i = 0; i < 12; i++) {
-    motion.push(await heights());
-    await sleep(120);
-  }
-  const moved = [0, 1, 2, 3].map((q) => Math.max(...motion.map((m) => m[q])) - Math.min(...motion.map((m) => m[q])));
-  check('The whole line moves with the music, end to end', moved.every((m) => m >= 4), `each quarter rose and fell by ${moved.join(', ')} px`);
+  const moved = () => [0, 1, 2, 3].map((q) => Math.max(...motion.map((m) => m[q])) - Math.min(...motion.map((m) => m[q])));
+  // (Up to 20 seconds: a held note hardly moves.)
+  await until(async () => motion.push(await heights()) > 12 && moved().every((m) => m >= 4), 20000, 120);
+  check('The whole line moves with the music, end to end', moved().every((m) => m >= 4), `each quarter rose and fell by ${moved().join(', ')} px`);
   await sleep(6000);
   await ytm.screenshot({ path: path.join(__dirname, 'out', '20-seek-viz.png'), clip: await ytm.evaluate(() => { const b = document.querySelector('ytmusic-player-bar').getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }) }).catch(() => {});
 
-  await shell.click('#btn-settings');
+  await ytm.click('#ytmd-settings');
   await shell.click('#toggle-seek-viz');
   const back = await until(async () => {
     const s = await state();

@@ -1,5 +1,5 @@
 // Checks the 3D CD case stays on screen through ordinary YouTube Music changes
-// (other pages, search, the Colors panel, closing the small player), and only
+// (other pages, search, the settings panel, closing the small player), and only
 // steps aside for the full now-playing page. Run with:  node test/case-stays.js
 const { sleep, until, report, startApp, waitForMusic } = require('./helpers');
 
@@ -53,8 +53,8 @@ const { check, finish } = report();
     await sleep(1200);
     await ytm.keyboard.press('Escape');
   });
-  await step('opening and closing the Colors panel', async () => {
-    await shell.click('#btn-settings');
+  await step('opening and closing the settings panel', async () => {
+    await ytm.click('#ytmd-settings');
     await sleep(1500);
     await shell.click('#btn-drawer-close');
   });
@@ -69,13 +69,14 @@ const { check, finish } = report();
     const h = document.querySelector('ytmusic-player-bar #play-pause-button');
     if (h) (h.querySelector('button') || h).click();
   }));
+  await sleep(2000); // it glides to a stop first
   const turning = await ytm.evaluate(async () => {
-    const y = () => Number((document.querySelector('#ytmd-case .box').style.transform.match(/rotateY\(([-0-9.]+)deg\)/) || [])[1]);
+    const y = () => Number((document.querySelector('#ytmd-case').shadowRoot.querySelector('[part=box]').style.transform.match(/rotateY\(([-0-9.]+)deg\)/) || [])[1]);
     const a = y();
     await new Promise((r) => setTimeout(r, 1500));
     return y() - a;
   });
-  check('Case keeps slowly turning while paused', turning > 1, `${turning.toFixed(1)}° in 1.5 s`);
+  check('Case comes to rest while paused (it costs nothing then)', turning === 0, `${turning.toFixed(1)}° in 1.5 s`);
   await step('playing again', () => ytm.evaluate(() => {
     const h = document.querySelector('ytmusic-player-bar #play-pause-button');
     if (h) (h.querySelector('button') || h).click();
