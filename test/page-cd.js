@@ -26,7 +26,7 @@ const { check, finish } = report();
       const img = document.querySelector('ytmusic-player #song-image');
       const b = document.getElementById('ytmd-page-cd-switch');
       const shown = Boolean(c && !c.hidden && c.classList.contains('on-page'));
-      const tf = c ? c.querySelector('.box').style.transform : '';
+      const tf = c ? c.shadowRoot.querySelector('[part=box]').style.transform : '';
       const at = tf.indexOf('rotateY(');
       const ir = img.getBoundingClientRect();
       return {
@@ -58,8 +58,6 @@ const { check, finish } = report();
   }).then((v) => (v.art ? v : null)), 10000) || { zoom: 0, scale: '', off: 99, art: 0 };
   check('The big CD is drawn at full size, with large art', sharp.zoom > 1 && !sharp.scale && sharp.art >= 500, `zoom ${sharp.zoom}, art ${sharp.art}px`);
   check('The big CD sits centred on the cover area', sharp.off <= 3, `${sharp.off}px off centre`);
-  const clip = await ytm.evaluate(() => getComputedStyle(document.querySelector('ytmusic-player-page')).clipPath);
-  check('The open now-playing page is cut to the panel outline', clip.startsWith('inset('), clip);
   await sleep(1500);
   const s2 = await state();
   check('It spins by itself', s1 && s2.turn - s1.turn > 8, s1 ? `${Math.round(s1.turn)}° → ${Math.round(s2.turn)}°` : '');
@@ -83,14 +81,14 @@ const { check, finish } = report();
   await ytm.click('#ytmd-page-cd-switch');
   check('Switch back to CD shows the case again', Boolean(await until(async () => (await state()).shown, 5000)));
 
-  await shell.click('#btn-settings');
+  await ytm.click('#ytmd-settings');
   await shell.click('.cd-style[data-id="pearl"]');
   check('CD colour picker changes the CD style', await until(async () => (await state()).style === 'pearl', 5000));
 
   // CD animation dropdown: each style moves the case its own way.
   const pose = () =>
     ytm.evaluate(() => {
-      const tf = document.querySelector('#ytmd-case .box').style.transform;
+      const tf = document.querySelector('#ytmd-case').shadowRoot.querySelector('[part=box]').style.transform;
       const num = (name) => parseFloat((tf.match(new RegExp(`${name}\\((-?[\\d.]+)`)) || [])[1]);
       return { lift: -num('translateY'), y: num('rotateY'), x: num('rotateX') };
     });
@@ -120,7 +118,7 @@ const { check, finish } = report();
   await sleep(800);
   check('The CD animation choice is remembered', JSON.parse(fs.readFileSync(path.join(profile, 'ytm-desktop.json'), 'utf8')).cdMotion === 'still');
   await shell.screenshot({ path: path.join(__dirname, 'out', '19-cd-motion-setting.png') }).catch(() => {});
-  await require('./screen-grab')(app, path.join(__dirname, 'out', '18-page-cd.png'));
+  await ytm.screenshot({ path: path.join(__dirname, 'out', '18-page-cd.png') }).catch(() => {});
 
   await app.close().catch(() => {});
   finish();

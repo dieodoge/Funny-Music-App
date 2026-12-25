@@ -1,9 +1,19 @@
 // Starts something to play for the tests. Prefers a song ("plays") row from
 // the home page; if there is none, opens a known album and plays a track there
-// (signed out, YouTube may play the music-video version of it).
+// (signed out, YouTube may play the music-video version of it). With a `search`,
+// plays the first song that finds instead.
 const { sleep, until, skipAdvert } = require('./helpers');
 
-module.exports = async function playSong(ytm) {
+module.exports = async function playSong(ytm, search) {
+  if (search) {
+    await ytm.evaluate((q) => { location.href = `https://music.youtube.com/search?q=${encodeURIComponent(q)}`; }, search).catch(() => {});
+    await until(() => ytm.evaluate(() => {
+      const row = [...document.querySelectorAll('ytmusic-search-page ytmusic-responsive-list-item-renderer')].find((r) => /song/i.test(r.textContent) && r.querySelector('ytmusic-play-button-renderer'));
+      if (row) row.querySelector('ytmusic-play-button-renderer').click();
+      return Boolean(row);
+    }), 45000);
+    return;
+  }
   const fromHome = await ytm.evaluate(() => {
     const rows = [...document.querySelectorAll('ytmusic-browse-response ytmusic-responsive-list-item-renderer')];
     const song = rows.find((r) => / plays/.test(r.textContent) && r.querySelector('ytmusic-play-button-renderer'));

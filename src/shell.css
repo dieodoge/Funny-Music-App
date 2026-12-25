@@ -1,16 +1,10 @@
+/* The settings panel, and the plain top bar behind the music page. The --app-* colours
+   come from theme.js before anything is shown. */
+
 :root {
-  --app-accent: #8b7cf6;
-  --app-bg: #14141b;
-  --app-text: #f2f2f7;
-  --app-base: #0a0a0e;
-  --app-surface: #23232b;
-  --app-surface2: #33333b;
-  --app-border: #2e2e36;
-  --app-muted: #9d9da6;
-  --app-on-accent: #0b0b0f;
-  --app-accent-soft: #2e2b4b;
-  --titlebar-h: 44px;
-  --drawer-w: 340px;
+  --bar-h: 64px; /* BAR_HEIGHT in main.js */
+  --drawer-w: 340px; /* DRAWER_WIDTH in main.js */
+  --line: color-mix(in srgb, var(--app-text) 11%, transparent);
 }
 
 * {
@@ -22,18 +16,57 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: var(--app-base);
   color: var(--app-text);
-  font: 13px/1.4 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font: 14px/1.4 Bahnschrift, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
   user-select: none;
 }
 
-button {
+/* Behind the music page too, which is see-through. With the glass background this is
+   its tint. */
+body {
+  background: var(--app-window);
+}
+
+button,
+select {
   font: inherit;
   color: inherit;
 }
 
-svg {
+:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- top bar ---------- */
+
+#topbar {
+  height: var(--bar-h);
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+  -webkit-app-region: drag;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--app-muted);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.icon-btn:hover {
+  color: var(--app-text);
+}
+
+.icon-btn svg {
+  width: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
@@ -41,194 +74,28 @@ svg {
   stroke-linejoin: round;
 }
 
-/* ---------- title bar ---------- */
-
-#titlebar {
-  height: var(--titlebar-h);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 14px;
-  background: var(--app-base);
-  -webkit-app-region: drag;
-}
-
-#titlebar button {
-  -webkit-app-region: no-drag;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-right: 10px;
-}
-
-.logo {
-  width: 20px;
-  height: 20px;
-  stroke: none;
-}
-
-.logo-bg {
-  fill: var(--app-accent);
-}
-
-.logo-fg {
-  fill: var(--app-on-accent);
-}
-
-.name {
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-
-.nav,
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.drag-fill {
-  flex: 1;
-  min-width: 40px;
-  padding: 0 12px;
-  text-align: center;
-  color: var(--app-muted);
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tb-btn {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--app-muted);
-  cursor: pointer;
-  transition: background 0.12s, color 0.12s;
-}
-
-.tb-btn svg {
-  width: 18px;
-  height: 18px;
-}
-
-.tb-btn:hover:not(:disabled) {
-  background: var(--app-surface);
-  color: var(--app-text);
-}
-
-.tb-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.tb-btn[aria-expanded='true'] {
-  background: var(--app-accent-soft);
-  color: var(--app-accent);
-}
-
-/* "Restart to update", shown once a newer version is downloaded */
-.update-btn {
-  height: 26px;
-  margin-right: 6px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--app-accent);
-  color: var(--app-on-accent);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.update-btn:hover {
-  filter: brightness(1.1);
-}
-
-.update-btn[hidden] {
-  display: none;
-}
-
-.window-controls {
-  display: flex;
-  height: 100%;
-  margin-left: 6px;
-}
-
-.wc-btn {
-  width: 46px;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  color: var(--app-muted);
-  cursor: pointer;
-  transition: background 0.12s, color 0.12s;
-}
-
-.wc-btn svg {
-  width: 12px;
-  height: 12px;
-  stroke-width: 1.1;
-}
-
-.wc-btn:hover {
-  background: var(--app-surface);
-  color: var(--app-text);
-}
-
-.wc-btn.close:hover {
-  background: #d93a3a;
-  color: #fff;
-}
-
-.icon-restore,
-body.maximized .icon-max {
-  display: none;
-}
-
-body.maximized .icon-restore {
-  display: block;
-}
-
-:focus-visible {
-  outline: 2px solid var(--app-accent);
-  outline-offset: -2px;
-}
-
-/* ---------- settings drawer ---------- */
+/* ---------- settings panel ---------- */
 
 #drawer {
   position: fixed;
-  top: var(--titlebar-h);
+  top: 0;
   right: 0;
   bottom: 0;
   width: var(--drawer-w);
-  padding: 4px 8px 8px 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
+#topbar[hidden],
 #drawer[hidden] {
   display: none;
 }
 
-/* Fades in while the music area glides aside to make room. (Opacity only: a
-   transform here would move the panel background, which is positioned fixed.) */
-#drawer:not([hidden]) {
-  animation: drawer-in 0.26s ease-out;
+/* Fades in while the music area glides aside to make room. */
+@media (prefers-reduced-motion: no-preference) {
+  #drawer {
+    animation: drawer-in 0.26s ease-out;
+  }
 }
 
 @keyframes drawer-in {
@@ -237,148 +104,137 @@ body.maximized .icon-restore {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  #drawer:not([hidden]) {
-    animation: none;
-  }
-}
-
-#drawer::before {
-  content: '';
-  position: fixed;
-  top: var(--titlebar-h);
-  right: 8px;
-  bottom: 8px;
-  width: calc(var(--drawer-w) - 8px);
-  border-radius: 12px;
-  background: var(--app-bg);
-  z-index: -1;
-}
-
-#drawer > * {
-  margin-left: 20px;
-  margin-right: 20px;
-}
-
+/* In line with the top bar: the window can be dragged by it, and Windows draws the
+   window buttons at its right end. */
 .drawer-head {
+  flex: none;
+  height: var(--bar-h);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding-top: 14px;
-}
-
-.drawer-head .tb-btn svg {
-  width: 12px;
-  height: 12px;
+  gap: 4px;
+  padding-left: 12px;
+  -webkit-app-region: drag;
 }
 
 h2 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 650;
+  font-size: 22px;
+  font-weight: 600;
+  font-stretch: 87.5%;
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 20px 24px;
+}
+
+.drawer-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.drawer-body::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--app-text) 22%, transparent);
 }
 
 h3 {
-  margin: 22px 0 10px;
-  font-size: 11px;
+  margin: 26px 0 8px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--app-muted);
 }
 
-.presets {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+h3:first-child {
+  margin-top: 8px;
 }
 
-.preset {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 8px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  font-size: 12px;
-  transition: border-color 0.12s, background 0.12s;
-}
-
-.preset:hover {
-  background: var(--app-surface);
-}
-
-.preset.active {
-  border-color: var(--app-accent);
-  box-shadow: inset 0 0 0 1px var(--app-accent);
-}
-
-.swatch {
-  position: relative;
-  height: 34px;
-  border-radius: 6px;
-  border: 1px solid rgba(128, 128, 128, 0.25);
-  overflow: hidden;
-}
-
-.swatch i {
-  position: absolute;
-  left: 7px;
-  bottom: 7px;
-  width: 22px;
-  height: 5px;
-  border-radius: 3px;
-}
-
-.swatch u {
-  position: absolute;
-  left: 7px;
-  top: 7px;
-  width: 34px;
-  height: 4px;
-  border-radius: 2px;
-}
-
-.color-row {
+.row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--app-border);
+  min-height: 36px;
+  font-weight: 350;
   cursor: pointer;
 }
 
-.color-row span {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+/* The control sits at the right end of its row (after its colour code, if it has one). */
+.row > :last-child,
+.row > code {
+  margin-left: auto;
 }
 
-.color-row b {
-  font-weight: 600;
+.row > code + :last-child {
+  margin-left: 0;
 }
 
-.color-row small {
+.row code {
   color: var(--app-muted);
-  font-size: 11.5px;
-}
-
-.color-row code {
-  font: 11.5px ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  color: var(--app-muted);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   text-transform: uppercase;
 }
 
-input[type='color'] {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 2px solid var(--app-border);
-  border-radius: 50%;
+small {
+  display: block;
+  color: var(--app-muted);
+  font-size: 12px;
+}
+
+small:empty {
+  display: none;
+}
+
+.link {
+  margin-top: 4px;
+  padding: 4px 0;
+  border: 0;
   background: none;
+  color: var(--app-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--app-text);
+}
+
+/* Each preset: its background in its second colour's light, with a dot of its accent. */
+.presets {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.preset {
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: radial-gradient(circle at 14px 26px, var(--accent) 0 6px, transparent 6.5px),
+    radial-gradient(120% 140% at 100% 0% in oklab, color-mix(in oklab, var(--glow) 60%, transparent), transparent), var(--background);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 14%, transparent);
+  cursor: pointer;
+}
+
+.preset:hover {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.preset.active {
+  box-shadow: 0 0 0 2px var(--app-solid), 0 0 0 4px var(--app-accent);
+}
+
+input[type='color'] {
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  box-shadow: 0 0 0 1px var(--line);
   cursor: pointer;
   overflow: hidden;
 }
@@ -389,49 +245,17 @@ input[type='color']::-webkit-color-swatch-wrapper {
 
 input[type='color']::-webkit-color-swatch {
   border: 0;
-  border-radius: 50%;
-}
-
-.reset {
-  display: block;
-  width: calc(100% - 40px);
-  margin-top: 22px;
-  padding: 10px 14px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: transparent;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.12s, border-color 0.12s;
-}
-
-.reset:hover {
-  background: var(--app-surface);
-  border-color: var(--app-muted);
-}
-
-.hint {
-  margin-top: 14px;
-  color: var(--app-muted);
-  font-size: 12px;
-  user-select: text;
-}
-
-/* ---------- see-through switch ---------- */
-
-.switch-row {
-  border-bottom: 0;
 }
 
 input[role='switch'] {
   appearance: none;
   flex: none;
-  width: 42px;
-  height: 24px;
-  margin: 0;
-  border-radius: 999px;
-  background: var(--app-surface2);
   position: relative;
+  width: 34px;
+  height: 18px;
+  margin: 0;
+  border-radius: 6px;
+  background: var(--app-surface2);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -441,10 +265,10 @@ input[role='switch']::after {
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--app-text);
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--app-muted);
   transition: transform 0.15s, background 0.15s;
 }
 
@@ -453,82 +277,34 @@ input[role='switch']:checked {
 }
 
 input[role='switch']:checked::after {
-  transform: translateX(18px);
+  transform: translateX(16px);
   background: var(--app-on-accent);
 }
 
-/* ---------- glass look ---------- */
-
-html.glass,
-html.glass #titlebar {
-  background: transparent;
+select {
+  min-width: 104px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--app-surface2);
+  cursor: pointer;
 }
 
-/* The whole window gets a wash of the chosen colors over the blurred desktop:
-   accent glowing from the top-left corner, the background color everywhere
-   else. This page sits behind the music page, so it tints that too. */
-html.glass body {
-  background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--app-accent) 14%, transparent), transparent 62%),
-    radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--app-accent) 8%, transparent), transparent 60%),
-    color-mix(in srgb, var(--app-bg) 10%, transparent);
+select:hover {
+  background: var(--app-soft);
 }
 
-html.glass .tb-btn,
-html.glass .wc-btn {
-  color: var(--app-text);
+/* (The open list cannot be see-through.) */
+option {
+  background: var(--app-solid);
 }
 
-html.glass .tb-btn:hover:not(:disabled),
-html.glass .wc-btn:not(.close):hover,
-html.glass .preset:hover,
-html.glass .reset:hover {
-  background: color-mix(in srgb, var(--app-text) 12%, transparent);
-}
-
-/* The settings panel becomes a glossy sheet like the panels in the page. */
-html.glass #drawer::before {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04) 32%, transparent 60%),
-    color-mix(in srgb, var(--app-bg) 38%, transparent);
-  border: 1px solid color-mix(in srgb, var(--app-accent) 34%, color-mix(in srgb, var(--app-text) 16%, transparent));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
-}
-
-html.glass .preset,
-html.glass .reset,
-html.glass .color-row,
-html.glass input[type='color'] {
-  border-color: color-mix(in srgb, var(--app-text) 18%, transparent);
-}
-
-/* Two-word preset names ("Raspberry & Blush") fit on two short lines. */
-.preset span {
-  line-height: 1.25;
-  min-height: 2.5em;
-  display: flex;
-  align-items: flex-end;
-}
-
-#drawer::-webkit-scrollbar {
-  width: 6px;
-}
-
-#drawer::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--app-text) 22%, transparent);
-  border-radius: 3px;
-}
-
-/* ---------- CD color swatches ---------- */
-
-.cd-row {
-  border-bottom: 0;
-  padding-bottom: 4px;
-}
+/* ---------- CD colours ---------- */
 
 .cd-styles {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
-  margin-bottom: 14px;
+  margin-top: 6px;
 }
 
 .cd-style {
@@ -536,22 +312,21 @@ html.glass input[type='color'] {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  padding: 6px 0 5px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: transparent;
-  font-size: 10.5px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--app-muted);
+  font-size: 11px;
   cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
 }
 
-.cd-style:hover {
-  background: var(--app-surface);
+.cd-style:hover,
+.cd-style.active {
+  color: var(--app-text);
 }
 
 .cd-style.active {
-  border-color: var(--app-accent);
-  box-shadow: inset 0 0 0 1px var(--app-accent);
+  box-shadow: inset 0 -2px 0 var(--app-accent);
 }
 
 /* A tiny disc with a hole, in each style's colour. */
@@ -560,71 +335,12 @@ html.glass input[type='color'] {
   height: 22px;
   border-radius: 50%;
   border: 1px solid rgba(128, 128, 128, 0.35);
-  -webkit-mask: radial-gradient(circle, transparent 0 3px, #000 3.5px);
   mask: radial-gradient(circle, transparent 0 3px, #000 3.5px);
 }
 
-.cd-smoke i { background: linear-gradient(135deg, #3a3a44, #121216); }
+.cd-smoke i { background: linear-gradient(135deg, oklch(from var(--app-glow) 0.42 calc(c * 0.6) h), oklch(from var(--app-bg) 0.17 c h)); }
 .cd-clear i { background: linear-gradient(135deg, rgba(255, 255, 255, 0.85), rgba(200, 210, 225, 0.35)); }
-.cd-accent i { background: linear-gradient(135deg, var(--app-accent), color-mix(in srgb, var(--app-accent) 45%, #000)); }
+.cd-accent i { background: linear-gradient(135deg, var(--app-accent), oklch(from var(--app-accent) calc(l * 0.6) c h)); }
 .cd-pearl i { background: linear-gradient(135deg, #fbf8f2, #d9d0c3); }
 .cd-midnight i { background: linear-gradient(135deg, #2b4a8f, #0b1530); }
 .cd-holo i { background: conic-gradient(#ff8ad8, #8affe1, #8ab4ff, #ffe48a, #ff8ad8); }
-
-/* ---------- CD animation dropdown ---------- */
-
-.color-row .select {
-  flex: none;
-  display: block;
-  position: relative;
-}
-
-.select select {
-  appearance: none;
-  min-width: 112px;
-  margin: 0;
-  padding: 7px 30px 7px 13px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: var(--app-surface);
-  color: var(--app-text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.12s, background-color 0.12s;
-}
-
-.select select:hover {
-  border-color: var(--app-muted);
-}
-
-/* The list that opens follows the panel's colours too. */
-.select option {
-  background: var(--app-surface);
-  color: var(--app-text);
-}
-
-/* A small chevron in the text colour. */
-.select::after {
-  content: '';
-  position: absolute;
-  right: 13px;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin-top: -5px;
-  border-right: 1.7px solid var(--app-muted);
-  border-bottom: 1.7px solid var(--app-muted);
-  transform: rotate(45deg);
-  pointer-events: none;
-}
-
-html.glass .select select {
-  background: color-mix(in srgb, var(--app-text) 10%, transparent);
-  border-color: color-mix(in srgb, var(--app-text) 18%, transparent);
-}
-
-/* The open list cannot be see-through, so it stays solid in glass mode. */
-html.glass .select option {
-  background: var(--app-bg);
-}

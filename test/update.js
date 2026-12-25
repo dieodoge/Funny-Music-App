@@ -66,8 +66,8 @@ const cacheDir = path.join(process.env.LOCALAPPDATA || os.tmpdir(), cacheName);
   // Installed (the installer puts its uninstaller beside the app).
   fs.writeFileSync(path.join(copy, 'Uninstall YTM Desktop.exe'), '');
   app = await start();
-  const shell = await until(() => app.windows().find((p) => p.url().startsWith('file:')), 20000);
-  const ready = await until(() => shell.evaluate(() => { const b = document.getElementById('btn-update'); return !b.hidden && b.title; }), 120000, 500);
+  const ytm = await until(() => app.windows().find((p) => p.url().startsWith('https://music.youtube.com')), 20000);
+  const ready = await until(() => ytm.evaluate(() => { const b = document.getElementById('ytmd-update'); return !b.hidden && b.title; }), 120000, 500);
   check('An installed copy finds the newer version, downloads it and offers "Restart to update"', Boolean(ready) && ready.includes('99.0.0') && asked.includes('/latest.yml') && asked.includes(`/${name}`), `${ready} — asked ${JSON.stringify(asked)}`);
   const pending = fs.existsSync(cacheDir) ? fs.readdirSync(path.join(cacheDir, 'pending')) : [];
   check('The download is kept ready to install', pending.includes(name), JSON.stringify(pending));

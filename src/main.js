@@ -6,7 +6,7 @@ const lyrics = require('./lyrics');
 const presence = require('./discord');
 
 const HOME_URL = 'https://music.youtube.com/';
-const TITLE_BAR_HEIGHT = 44;
+const BAR_HEIGHT = 64; // YouTube Music's own top bar
 const DRAWER_WIDTH = 340;
 const TEST_MODE = process.env.YTM_TEST === '1';
 
@@ -66,7 +66,7 @@ let saveTimer = null;
 function loadStore() {
   try {
     const raw = JSON.parse(fs.readFileSync(storeFile(), 'utf8'));
-    store.colors = theme.sanitize(raw.colors);
+    store.colors = theme.renew(theme.sanitize(raw.colors));
     for (const [key, option] of Object.entries(OPTIONS)) if (option.ok(raw[key])) store[key] = raw[key];
     if (raw.window && typeof raw.window === 'object') store.window = raw.window;
   } catch {
@@ -125,15 +125,26 @@ function restoredBounds() {
 }
 
 function rememberBounds() {
-  if (!win || win.isDestroyed() || win.isMinimized()) return;
+  if (!win || win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
   const maximized = win.isMaximized();
   // Keep the last un-maximized size so "restore" still gives a sensible window.
-  const normal = maximized ? store.window || {} : win.getBounds();
+  // (Content bounds: after a resize Electron reports getBounds 16px too small for a window like this.)
+  const normal = maximized ? store.window || {} : win.getContentBounds();
   store.window = { x: normal.x, y: normal.y, width: normal.width, height: normal.height, maximized };
   saveStoreSoon();
 }
 
-// The music area makes room for the Colors panel by gliding narrower (and back
+// On YouTube Music the page fills the window and its top bar is the title bar. On
+// any other page (Google's sign-in) or none at all, it sits below the bar in shell.html.
+let pageHasBar = false;
+function setPageHasBar(has) {
+  pageHasBar = has;
+  sendToShell('page-bar', has);
+  if (view) view.setBackgroundColor(viewPaint());
+  layout();
+}
+
+// The music area makes room for the settings panel by gliding narrower (and back
 // wider when it closes) over a quarter of a second, instead of jumping.
 const DRAWER_GLIDE_MS = 260;
 let drawerShown = 0; // how much room the panel has right now, in pixels
@@ -144,9 +155,9 @@ function placeView(drawer) {
   const room = Math.min(drawer, Math.max(0, width - 400));
   view.setBounds({
     x: 0,
-    y: TITLE_BAR_HEIGHT,
+    y: pageHasBar ? 0 : BAR_HEIGHT,
     width: Math.max(0, Math.round(width - room)),
-    height: Math.max(0, height - TITLE_BAR_HEIGHT),
+    height: Math.max(0, height - (pageHasBar ? 0 : BAR_HEIGHT)),
   });
   fitPage(width - room);
 }
@@ -176,7 +187,7 @@ function layout() {
 }
 
 // Below about 800px YouTube Music switches to a cramped phone-style player bar.
-// When the music area gets that narrow (a small window with the Colors panel
+// When the music area gets that narrow (a small window with the settings panel
 // open), the page is shown slightly smaller instead, so it keeps its normal layout.
 const NARROWEST_PAGE = 800;
 function fitPage(pageWidth) {
@@ -190,16 +201,24 @@ function sendToShell(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
-function sendWindowState() {
-  if (!win || win.isDestroyed()) return;
-  sendToShell('win:state', { maximized: win.isMaximized(), focused: win.isFocused() });
-}
-
-function sendNavState() {
+// What the app's buttons in the page's top bar show (see syncBar in ytm-preload.js).
+function sendBarState() {
   if (!view) return;
   const nav = view.webContents.navigationHistory;
-  sendToShell('nav:state', { canGoBack: nav.canGoBack(), canGoForward: nav.canGoForward(), onMusic: isMusicPage(view.webContents) });
+  view.webContents.send('ytmd-bar', { canGoBack: nav.canGoBack(), canGoForward: nav.canGoForward(), drawer: drawerOpen, update: updateReady });
 }
+
+function setDrawer(open) {
+  if (!win || !view) return;
+  drawerOpen = open;
+  sendToShell('drawer', open);
+  (open ? win : view).webContents.focus(); // so Escape closes the panel
+  sendBarState();
+  layout();
+}
+
+// The minimize, maximize and close buttons, drawn by Windows over the top bar.
+const windowButtons = (p) => ({ color: '#00000000', symbolColor: p.text, height: BAR_HEIGHT - 1 });
 
 function isMusicPage(contents) {
   try {
@@ -216,24 +235,28 @@ async function applyVariables() {
   view.webContents.send('ytmd-options', options());
   const previous = variablesKey;
   try {
-    variablesKey = await view.webContents.insertCSS(theme.variablesCss(store.colors, { glass: store.glass }));
+    variablesKey = await view.webContents.insertCSS(theme.variablesCss(theme.palette(store.colors), store.glass));
     if (previous) await view.webContents.removeInsertedCSS(previous);
   } catch {
     /* page went away mid-update */
   }
 }
 
+// The music page is see-through: the window's own background (shell.css) lies behind it.
+const windowPaint = () => (store.glass ? '#00000000' : theme.palette(store.colors).bg);
+const viewPaint = () => (pageHasBar ? '#00000000' : windowPaint());
+
 function applyTheme() {
   const p = theme.palette(store.colors);
-  const paint = store.glass ? '#00000000' : p.base;
   // Windows tints the glass dark or light; make it follow the chosen colors.
   nativeTheme.themeSource = p.dark ? 'dark' : 'light';
   if (win && !win.isDestroyed()) {
     win.setBackgroundMaterial(store.glass ? 'acrylic' : 'none');
-    win.setBackgroundColor(paint);
+    win.setBackgroundColor(windowPaint());
+    win.setTitleBarOverlay(windowButtons(p));
   }
-  if (view) view.setBackgroundColor(paint);
-  sendToShell('theme', { colors: store.colors, vars: theme.solidVars(p), ...options() });
+  if (view) view.setBackgroundColor(viewPaint());
+  sendToShell('theme', { colors: store.colors, vars: theme.colorVars(p, store.glass), ...options() });
   applyVariables();
 }
 
@@ -260,13 +283,15 @@ function createWindow() {
   const p = theme.palette(store.colors);
   win = new BrowserWindow({
     ...restoredBounds(),
+    ...(TEST_MODE && { x: -6000, y: 40 }), // tests never cover the screen of whoever is using the computer
     minWidth: 940,
     minHeight: 600,
-    frame: false,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: windowButtons(p),
     show: false,
     // Glass look: Windows draws a blurred view of the desktop behind the window.
     backgroundMaterial: store.glass ? 'acrylic' : 'none',
-    backgroundColor: store.glass ? '#00000000' : p.base,
+    backgroundColor: windowPaint(),
     title: 'YTM Desktop',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     webPreferences: {
@@ -283,7 +308,7 @@ function createWindow() {
       sandbox: true,
     },
   });
-  view.setBackgroundColor(store.glass ? '#00000000' : p.base);
+  view.setBackgroundColor(viewPaint());
   win.contentView.addChildView(view);
   layout();
 
@@ -300,6 +325,10 @@ function createWindow() {
       /* navigated away */
     }
     applyVariables();
+    sendBarState();
+  });
+  wc.on('did-fail-load', (_event, code, _text, _url, isMainFrame) => {
+    if (isMainFrame && code !== -3) setPageHasBar(false); // (-3: only cancelled)
   });
   // While music plays the page asks "leave site?". There is no such dialog in
   // this app, so without this the Sign in, Reload and Home buttons would do nothing.
@@ -312,9 +341,8 @@ function createWindow() {
       if (!wc.isDestroyed()) wc.loadURL(HOME_URL);
     }, 1000);
   });
-  wc.on('did-navigate', sendNavState);
-  wc.on('did-navigate-in-page', sendNavState);
-  wc.on('page-title-updated', (_e, title) => sendToShell('page:title', title));
+  wc.on('did-navigate', () => setPageHasBar(false)); // until its own bar is ready
+  wc.on('did-navigate-in-page', sendBarState);
   // Requests to the sign-in page carry the sign-in identity; everything else is
   // Chrome. Only the request headers change: the page's own scripts still see
   // Chrome (a page claiming Firefox while behaving like Chrome was refused too).
@@ -352,13 +380,17 @@ function createWindow() {
     rememberBounds();
   });
   win.on('move', rememberBounds);
-  for (const evt of ['maximize', 'unmaximize', 'focus', 'blur', 'restore']) {
+  for (const evt of ['maximize', 'unmaximize', 'restore']) {
     win.on(evt, () => {
       layout();
-      sendWindowState();
-      if (evt === 'maximize' || evt === 'unmaximize') rememberBounds();
+      rememberBounds();
     });
   }
+  // Windows still changes the size a moment after full screen ends, without a 'resize'.
+  win.on('leave-full-screen', () => setTimeout(layout, 200));
+  // Windows turns the glass plain grey in a window that is not the active one. Setting
+  // it again brings it back (Electron then tells Windows the window is active).
+  win.on('blur', () => store.glass && win.setBackgroundMaterial('acrylic'));
   win.on('close', saveStoreNow);
   win.on('closed', () => {
     win = null;
@@ -367,7 +399,8 @@ function createWindow() {
 
   win.once('ready-to-show', () => {
     if (store.window && store.window.maximized) win.maximize();
-    win.show();
+    if (TEST_MODE) win.showInactive(); // (nor take the keyboard)
+    else win.show();
     updateThumbar();
   });
 
@@ -375,16 +408,11 @@ function createWindow() {
   wc.loadURL(HOME_URL);
 }
 
-// ---------- messages from the title bar / settings panel ----------
+// ---------- messages from the top bar / settings panel ----------
 
-ipcMain.on('win:minimize', () => win && win.minimize());
-ipcMain.on('win:toggle-maximize', () => {
-  if (!win) return;
-  if (win.isMaximized()) win.unmaximize();
-  else win.maximize();
+ipcMain.on('bar:ready', (event) => {
+  if (view && event.sender === view.webContents) setPageHasBar(true);
 });
-ipcMain.on('win:close', () => win && win.close());
-
 ipcMain.on('nav:back', () => view && view.webContents.navigationHistory.goBack());
 ipcMain.on('nav:forward', () => view && view.webContents.navigationHistory.goForward());
 ipcMain.on('nav:reload', () => view && view.webContents.reload());
@@ -392,12 +420,11 @@ ipcMain.on('nav:home', () => view && view.webContents.loadURL(HOME_URL));
 
 ipcMain.handle('settings:get', () => ({
   colors: store.colors,
-  vars: theme.solidVars(theme.palette(store.colors)),
+  vars: theme.colorVars(theme.palette(store.colors), store.glass),
   ...options(),
   cdStyles: theme.CD_STYLES,
   cdMotions: theme.CD_MOTIONS,
   presets: theme.PRESETS,
-  update: updateReady,
 }));
 
 ipcMain.on('settings:set-colors', (_event, colors) => {
@@ -432,10 +459,7 @@ ipcMain.handle('lyrics:get', async (event, query) => {
   }
 });
 
-ipcMain.on('drawer:set', (_event, open) => {
-  drawerOpen = Boolean(open);
-  layout();
-});
+ipcMain.on('drawer:toggle', () => setDrawer(!drawerOpen));
 
 // ---------- app lifecycle ----------
 
@@ -527,7 +551,7 @@ ipcMain.on('sleep:set', (_event, minutes) => {
 // The Discord app the status shows as ("Listening to <its name>"): its Application
 // ID from discord.com/developers.
 const DISCORD_APP_ID = '1578210667821793354';
-const discord = presence(DISCORD_APP_ID);
+const discord = presence(TEST_MODE ? '' : DISCORD_APP_ID); // (tests never show on anyone's profile)
 const updateDiscord = () => discord.show(store.discord && player.playing ? player.track : null);
 
 // ---------- updates ----------
@@ -542,7 +566,7 @@ function keepUpdated() {
   const { autoUpdater } = require('electron-updater');
   autoUpdater.on('update-downloaded', (info) => {
     updateReady = info.version;
-    sendToShell('update:ready', updateReady);
+    sendBarState();
   });
   autoUpdater.on('error', (err) => console.warn('Update check failed:', err.message));
   const check = () => autoUpdater.checkForUpdates().catch(() => {});

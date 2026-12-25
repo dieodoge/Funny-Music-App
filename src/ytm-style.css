@@ -1,51 +1,49 @@
 /*
- * Restyles the YouTube Music page: colors come from the --app-* variables
- * (set from the Colors panel), and the layout is arranged as rounded panels:
- * sidebar on the left, main content beside it, player bar along the bottom
- * with track info left, playback controls + seek bar centered, volume right.
+ * Restyles the YouTube Music page. The look: one typeface; the bars and the sidebar
+ * are one surface with a soft two-colour light on it, and the main panel is a sheet
+ * lying on that. The accent colour marks what plays, what is chosen and the main
+ * button. Colors come from the --app-* variables (made in theme.js from the three
+ * in the settings panel). Sidebar left, content beside it, player bar along the
+ * bottom with track info left, playback controls + seek bar centered, volume right.
  */
 
-/* Fallbacks, replaced at once by the saved colors. */
 :root {
-  --app-accent: #8b7cf6;
-  --app-bg: #14141b;
-  --app-panel: #14141b;
-  --app-text: #f2f2f7;
-  --app-base: #0a0a0e;
-  --app-surface: #23232b;
-  --app-surface2: #33333b;
-  --app-border: #2e2e36;
-  --app-muted: #9d9da6;
-  --app-on-accent: #0b0b0f;
-  --app-accent-soft: #2e2b4b;
-  --app-gap: 8px;
-  --app-radius: 12px;
   --app-bar-h: 88px;
+  /* Around the main panel: right of it, and under it while there is no player bar. */
+  --app-gap: 8px;
+  --line: color-mix(in srgb, var(--app-text) 11%, transparent);
+  /* Narrow lettering like a hi-fi's or a CD player's; part of Windows. */
+  --deck: Bahnschrift, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+}
+
+body,
+body *:not(svg, svg *) {
+  font-family: var(--deck) !important;
 }
 
 /* ---------- color mapping ---------- */
 
 html:root {
-  --ytmusic-background: var(--app-panel) !important;
-  --ytmusic-general-background-a: var(--app-panel) !important;
-  --ytmusic-general-background-c: var(--app-panel) !important;
-  --ytmusic-color-black1: var(--app-surface) !important;
-  --ytmusic-color-black2: var(--app-panel) !important;
-  --ytmusic-color-black4: var(--app-panel) !important;
-  --ytmusic-brand-background-solid: var(--app-surface) !important;
-  --ytmusic-nav-bar: var(--app-base) !important;
-  --ytmusic-player-bar-background: var(--app-base) !important;
-  --ytmusic-player-page-background: var(--app-panel) !important;
-  --ytmusic-detail-header: var(--app-panel) !important;
-  --ytmusic-dropdown-background: var(--app-surface) !important;
-  --ytmusic-dialog-background-color: var(--app-surface) !important;
-  --ytmusic-menu-popup-background: var(--app-surface) !important;
-  --ytmusic-footer-background: var(--app-panel) !important;
-  --ytmusic-search-background: var(--app-surface) !important;
+  --ytmusic-background: transparent !important;
+  --ytmusic-general-background-a: transparent !important;
+  --ytmusic-general-background-c: transparent !important;
+  --ytmusic-color-black1: var(--app-solid) !important;
+  --ytmusic-color-black2: transparent !important;
+  --ytmusic-color-black4: transparent !important;
+  --ytmusic-brand-background-solid: var(--app-solid) !important;
+  --ytmusic-nav-bar: transparent !important;
+  --ytmusic-player-bar-background: transparent !important;
+  --ytmusic-player-page-background: transparent !important;
+  --ytmusic-detail-header: transparent !important;
+  --ytmusic-dropdown-background: var(--app-solid) !important;
+  --ytmusic-dialog-background-color: var(--app-solid) !important;
+  --ytmusic-menu-popup-background: var(--app-solid) !important;
+  --ytmusic-footer-background: transparent !important;
+  --ytmusic-search-background: var(--app-solid) !important;
   --ytmusic-search-border: var(--app-border) !important;
   --ytmusic-horizontal-action-card-background: var(--app-surface) !important;
-  --ytmusic-alert-with-actions-background: var(--app-surface) !important;
-  --ytmusic-multiselect-form-footer-background: var(--app-surface) !important;
+  --ytmusic-alert-with-actions-background: var(--app-solid) !important;
+  --ytmusic-multiselect-form-footer-background: var(--app-solid) !important;
   --ytmusic-opalescence-dark-grey: var(--app-border) !important;
 
   --ytmusic-text-primary: var(--app-text) !important;
@@ -99,25 +97,25 @@ html:root {
   --ytmusic-guide-entry-focus-border: var(--app-border) !important;
   --ytmusic-progress-container: color-mix(in srgb, var(--app-text) 20%, transparent) !important;
   --ytmusic-player-bar-container-color: color-mix(in srgb, var(--app-text) 22%, transparent) !important;
-  --ytmusic-guide-hover: var(--app-surface) !important;
+  --ytmusic-guide-hover: var(--app-hover) !important;
   --ytmusic-badge-chip-background: var(--app-surface) !important;
   --ytmusic-badge-chip-inactive-hover: var(--app-surface2) !important;
   --ytmusic-explore-chip-background: var(--app-surface) !important;
   --ytmusic-search-bar-background-bauhaus: var(--app-surface) !important;
   --ytmusic-ten-percent-layer: var(--app-surface) !important;
   --ytmusic-overlay-button-secondary: var(--app-surface) !important;
-  --ytmusic-dropdown-item-hover-background: var(--app-surface2) !important;
-  --ytmusic-search-suggestion-focus-active-background: var(--app-surface2) !important;
+  --ytmusic-dropdown-item-hover-background: var(--app-soft) !important;
+  --ytmusic-search-suggestion-focus-active-background: var(--app-soft) !important;
   --ytmusic-menu-renderer-button-hover-background: var(--app-surface) !important;
-  --ytmusic-menu-item-focus-background-color: var(--app-surface2) !important;
+  --ytmusic-menu-item-focus-background-color: var(--app-soft) !important;
   --ytmusic-responsive-list-item-checked-background-bauhaus: var(--app-surface) !important;
   --ytmusic-multiselect-form-item-hover-background-color: var(--app-surface2) !important;
   --ytmusic-multiselect-form-item-focus-background-color: var(--app-surface) !important;
 
   --ytmusic-text-primary-inverse: var(--app-bg) !important;
   --ytmusic-inverted-background: var(--app-text) !important;
-  --ytmusic-toggle-button-chip-active-background: var(--app-text) !important;
-  --ytmusic-play-pause-button-background: var(--app-text) !important;
+  --ytmusic-toggle-button-chip-active-background: var(--app-accent) !important;
+  --ytmusic-play-pause-button-background: var(--app-accent) !important;
   --ytmusic-responsive-header-primary-button-background: var(--app-accent) !important;
 
   --ytmusic-playback-progress-color: var(--app-accent) !important;
@@ -130,13 +128,13 @@ html:root {
   --ytmusic-brand-link-text: var(--app-accent) !important;
   --ytmusic-color-blue-1: var(--app-accent) !important;
 
-  --yt-spec-base-background: var(--app-panel) !important;
-  --yt-spec-raised-background: var(--app-surface) !important;
-  --yt-spec-menu-background: var(--app-surface) !important;
-  --yt-spec-general-background-a: var(--app-panel) !important;
-  --yt-spec-general-background-b: var(--app-panel) !important;
-  --yt-spec-general-background-c: var(--app-panel) !important;
-  --yt-spec-brand-background-solid: var(--app-surface) !important;
+  --yt-spec-base-background: transparent !important;
+  --yt-spec-raised-background: var(--app-solid) !important;
+  --yt-spec-menu-background: var(--app-solid) !important;
+  --yt-spec-general-background-a: transparent !important;
+  --yt-spec-general-background-b: transparent !important;
+  --yt-spec-general-background-c: transparent !important;
+  --yt-spec-brand-background-solid: var(--app-solid) !important;
   --yt-spec-brand-background-primary: var(--app-surface) !important;
   --yt-spec-text-primary: var(--app-text) !important;
   --yt-spec-text-secondary: var(--app-muted) !important;
@@ -157,6 +155,33 @@ html:root {
   --yt-spec-mono-filled-hover: color-mix(in srgb, var(--app-text) 85%, var(--app-bg)) !important;
   --yt-spec-touch-response: var(--app-text) !important;
 
+  /* YouTube's newer names for the same things (its own are for its dark theme only). */
+  --yt-sys-color-baseline--base-background: transparent !important;
+  --yt-sys-color-baseline--raised-background: var(--app-solid) !important;
+  --yt-sys-color-baseline--menu-background: var(--app-solid) !important;
+  --yt-sys-color-baseline--surface-container: var(--app-solid) !important;
+  --yt-sys-color-baseline--text-primary: var(--app-text) !important;
+  --yt-sys-color-baseline--text-secondary: var(--app-muted) !important;
+  --yt-sys-color-baseline--text-disabled: color-mix(in oklab, var(--app-text) 40%, transparent) !important;
+  --yt-sys-color-baseline--text-primary-inverse: var(--app-bg) !important;
+  --yt-sys-color-baseline--inverted-background: var(--app-text) !important;
+  --yt-sys-color-baseline--inverted-background-hover: color-mix(in oklab, var(--app-text) 85%, var(--app-bg)) !important;
+  --yt-sys-color-baseline--mono-filled-hover: color-mix(in oklab, var(--app-text) 85%, var(--app-bg)) !important;
+  --yt-sys-color-baseline--call-to-action: var(--app-accent) !important;
+  --yt-sys-color-baseline--call-to-action-hover: var(--app-accent) !important;
+  --yt-sys-color-baseline--suggested-action: var(--app-soft) !important;
+  --yt-sys-color-baseline--additive-background: var(--app-surface) !important;
+  --yt-sys-color-baseline--tonal-background: var(--app-surface) !important;
+  --yt-sys-color-baseline--tonal-rim: transparent !important;
+  --yt-sys-color-baseline--mono-tonal-hover: var(--app-surface2) !important;
+  --yt-sys-color-baseline--button-chip-background-hover: var(--app-surface2) !important;
+  --yt-sys-color-baseline--state-mono-standard-hovered: var(--app-soft) !important;
+  --yt-sys-color-baseline--state-mono-standard-pressed: var(--app-soft) !important;
+  --yt-sys-color-baseline--outline: var(--app-border) !important;
+  --yt-sys-color-baseline--outline-opaque: var(--app-border) !important;
+  --yt-sys-color-baseline--touch-response: var(--app-text) !important;
+  --yt-compact-link-color: var(--app-text) !important;
+
   --paper-slider-active-color: var(--app-accent) !important;
   --paper-slider-knob-color: var(--app-accent) !important;
   --paper-slider-container-color: color-mix(in srgb, var(--app-text) 22%, transparent) !important;
@@ -166,14 +191,11 @@ html:root {
   --paper-spinner-color: var(--app-accent) !important;
 }
 
-html {
-  background: var(--app-base) !important;
-  color: var(--app-text);
-}
-
-/* The body must stay see-through or it paints over the panels behind it. */
+/* See-through: the window's background (shell.css) lies behind the page. */
+html,
 body {
   background: transparent !important;
+  color: var(--app-text);
 }
 
 ::selection {
@@ -191,16 +213,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--app-surface2);
-  border: 3px solid transparent;
-  border-radius: 8px;
-  background-clip: content-box;
+  border: 3px solid transparent !important;
+  background: var(--app-surface2) content-box !important;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--app-muted);
-  border: 3px solid transparent;
-  background-clip: content-box;
+  background: var(--app-muted) content-box !important;
 }
 
 ::-webkit-scrollbar-corner {
@@ -209,62 +227,106 @@ body {
 
 /* ---------- panels ---------- */
 
-/* Rounded backdrops behind the sidebar and the main area. */
-ytmusic-app::before,
+/* The main panel: a sheet on the window, lit along its top left edge. */
 ytmusic-app::after {
   content: '';
   position: fixed;
   top: 64px;
-  bottom: calc(var(--app-bar-h) + var(--app-gap));
-  border-radius: var(--app-radius);
-  background: var(--app-panel);
+  right: var(--app-gap);
+  bottom: var(--ytmd-bottom);
+  left: var(--ytmd-side);
   z-index: -1;
+  border-radius: 12px;
+  background: var(--app-sheet);
+  box-shadow: inset 1px 1px 0 var(--app-edge), 0 4px 20px rgba(0, 0, 0, 0.16);
   pointer-events: none;
 }
 
-ytmusic-app::before {
-  left: var(--app-gap);
-  width: calc(240px - 2 * var(--app-gap));
+ytmusic-app {
+  --ytmd-side: 240px;
+  --ytmd-bottom: var(--app-bar-h);
 }
 
-ytmusic-app::after {
-  left: 240px;
-  right: 0;
-  /* A soft wash of the accent color at the top of the main panel. */
-  background: linear-gradient(color-mix(in srgb, var(--app-accent) 14%, var(--app-panel)), var(--app-panel) 340px);
+/* Sidebar collapsed to icons (the menu button in the top-left). */
+ytmusic-app:has(#guide:not([opened])) {
+  --ytmd-side: 72px;
 }
 
-/* With the newer player bar the page scrolls inside its own area, whose 12px
-   scrollbar is always there: the panel stops beside it, as it stops beside the
-   window's scrollbar with the classic bar. */
-ytmusic-app:has(ytmusic-app-layout[is-contained-content-layout-enabled])::after {
-  right: 12px;
+/* Nothing playing yet: no player bar, so the panel reaches the bottom. */
+ytmusic-app:has(ytmusic-app-layout[player-ui-state='INACTIVE']) {
+  --ytmd-bottom: var(--app-gap);
 }
 
-/* The page's own full-width dark fade; the panel above replaces it. */
+/* The page scrolls inside the main panel instead of the whole window: nothing
+   slides under the see-through bars, and the scrollbar stays clear of the window
+   buttons. */
+html,
+body {
+  overflow: hidden !important;
+  height: 100% !important;
+}
+
+ytmusic-app-layout > #content {
+  position: fixed !important;
+  left: 0 !important;
+  right: var(--app-gap) !important;
+  top: 64px !important;
+  bottom: var(--ytmd-bottom) !important;
+  /* The newer player bar's layout gives this a fixed height, which would win over the bottom above. */
+  height: auto !important;
+  margin: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  clip-path: inset(0 0 0 var(--ytmd-side) round 12px);
+}
+
+/* The page leaves room for the top bar itself; inside the panel it is not needed. */
+ytmusic-app-layout > #content > * {
+  margin-top: -64px !important;
+}
+
+/* The now-playing page sits on top of the browse page; hide what is under it. */
+ytmusic-app-layout[player-page-open] > #content {
+  visibility: hidden !important;
+}
+
+/* Tab bars that stick while scrolling (Library, Explore...): flush with the
+   panel's top, and its colour instead of black. */
+ytmusic-tabs {
+  top: 0 !important;
+}
+
+ytmusic-tabs.stuck,
+ytmusic-search-page.stuck ytmusic-header-renderer,
+ytmusic-item-section-renderer.stuck #header {
+  background: color-mix(in oklab, var(--app-bg) 94%, transparent) !important;
+}
+
+/* The page's own full-width dark fade, and the window-wide banner some pages put
+   behind everything. */
 ytmusic-browse-response .background-gradient {
   background: none !important;
 }
 
-/* Nothing playing yet: no player bar, so the panels reach the bottom. */
-ytmusic-app:has(ytmusic-app-layout[player-ui-state='INACTIVE'])::before,
-ytmusic-app:has(ytmusic-app-layout[player-ui-state='INACTIVE'])::after {
-  bottom: var(--app-gap);
-}
-
-/* Sidebar collapsed to icons (the menu button in the top-left). */
-ytmusic-app:has(#guide:not([opened]))::before {
-  width: calc(72px - 2 * var(--app-gap));
-}
-
-ytmusic-app:has(#guide:not([opened]))::after {
-  left: 72px;
-}
-
-/* Some pages put a window-wide banner image behind everything, including the
-   sidebar. The main panel's own color wash replaces it. */
-ytmusic-browse-response #background.immersive-background {
+ytmusic-browse-response #background.immersive-background,
+ytmusic-card-shelf-renderer #background.immersive-background {
   display: none !important;
+}
+
+ytmusic-card-shelf-renderer {
+  border-radius: 12px;
+  background: var(--app-surface) !important;
+}
+
+/* An artist's picture fades into the page, not into black, so the name on it reads
+   on light themes too. */
+:is(ytmusic-immersive-header-renderer, ytmusic-visual-header-renderer) ytmusic-fullbleed-thumbnail-renderer {
+  mask-image: linear-gradient(#000 15%, rgba(0, 0, 0, 0.3) 62%, transparent);
+}
+
+:is(ytmusic-immersive-header-renderer, ytmusic-visual-header-renderer) :is(.content-container-wrapper, .gradient-container) {
+  background: none !important;
 }
 
 #mini-guide-background,
@@ -274,12 +336,57 @@ ytmusic-browse-response #background.immersive-background {
   box-shadow: none !important;
 }
 
-#nav-bar-background {
-  background: var(--app-base) !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  opacity: 1 !important;
-  height: 64px !important;
+/* ---------- top bar (also the window's title bar) ---------- */
+
+#nav-bar-background,
+#nav-bar-divider {
+  display: none !important;
+}
+
+/* The window is dragged by the bar's empty parts; what can be clicked is left out,
+   and so are menus and dialogs, which can open over the bar. */
+ytmusic-nav-bar {
+  width: 100% !important;
+  background: transparent !important;
+  -webkit-app-region: drag;
+}
+
+ytmusic-nav-bar .left-content > *,
+ytmusic-nav-bar ytmusic-search-box,
+ytmusic-nav-bar .right-content > *,
+tp-yt-iron-dropdown,
+tp-yt-paper-dialog,
+ytmusic-app:has(ytmusic-app-layout[player-ui-state='FULLSCREEN']) ytmusic-nav-bar {
+  -webkit-app-region: no-drag;
+}
+
+ytmusic-nav-bar .left-content {
+  width: auto !important;
+}
+
+/* The search box takes what the two sides leave it, at the same place on every page.
+   (On some, YouTube Music centres it, over the buttons in a small window.) */
+ytmusic-nav-bar .center-content {
+  position: relative !important;
+  left: auto !important;
+  flex: 1 1 0 !important;
+  min-width: 0;
+  margin: 0 12px 0 0 !important;
+  padding-left: clamp(24px, 7vw, 100px) !important;
+  transform: none !important;
+}
+
+/* Room for the window buttons, which Windows draws over the bar's right end. With
+   the settings panel open they are over that instead. */
+ytmusic-nav-bar .right-content {
+  position: static !important;
+  margin-right: 138px !important;
+  padding-right: 0 !important;
+  transition: margin-right 0.26s ease-out;
+}
+
+html[ytmd-drawer] ytmusic-nav-bar .right-content {
+  margin-right: 0 !important;
 }
 
 ytmusic-nav-bar yt-icon-button,
@@ -287,11 +394,85 @@ ytmusic-nav-bar yt-icon {
   color: var(--app-text) !important;
 }
 
+ytmusic-search-box .search-box,
+ytmusic-search-box:is([opened], [has-query]) .search-container {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+ytmusic-search-box:not([opened]) .search-box {
+  background: var(--app-surface) !important;
+  border-color: transparent !important;
+}
+
+/* (The wordmark is white; theme.js turns it dark on a light background.) */
+ytmusic-nav-bar ytmusic-logo img {
+  filter: var(--app-logo, none);
+}
+
+/* The app's own buttons in the bar (see syncBar in the page helper). */
+.ytmd-bar-button {
+  flex: none;
+  height: 40px;
+  padding: 0 7px;
+  border: 0;
+  background: none;
+  color: var(--app-muted);
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ytmd-bar-button svg {
+  display: block;
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ytmd-bar-button:hover:not(:disabled),
+.ytmd-bar-button[aria-expanded='true'] {
+  color: var(--app-text);
+}
+
+.ytmd-bar-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ytmd-bar-button:focus-visible {
+  outline: 2px solid var(--app-accent);
+}
+
+.ytmd-bar-button[hidden] {
+  display: none;
+}
+
+#ytmd-back {
+  margin-left: 20px;
+}
+
+#ytmd-update {
+  color: var(--app-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+#ytmd-settings {
+  margin: 0 8px;
+}
+
+/* ---------- browse pages ---------- */
+
 /* Filter chips ("Relax", "Workout", ...) */
 ytmusic-chip-cloud-chip-renderer a {
   background: var(--app-surface) !important;
+  border: 0 !important;
+  border-radius: 8px !important;
   color: var(--app-text) !important;
-  border-color: transparent !important;
 }
 
 ytmusic-chip-cloud-chip-renderer a:hover {
@@ -300,39 +481,191 @@ ytmusic-chip-cloud-chip-renderer a:hover {
 
 ytmusic-chip-cloud-chip-renderer[is-selected] a,
 ytmusic-chip-cloud-chip-renderer[chip-style='STYLE_PRIMARY'] a {
-  background: var(--app-text) !important;
-  color: var(--app-bg) !important;
+  background: var(--app-accent) !important;
+  color: var(--app-on-accent) !important;
 }
 
 ytmusic-chip-cloud-chip-renderer a yt-formatted-string {
   color: inherit !important;
 }
 
-#nav-bar-divider {
-  display: none !important;
+ytmusic-carousel-shelf-basic-header-renderer .title,
+ytmusic-carousel-shelf-basic-header-renderer .title * {
+  font-size: 26px !important;
+  font-weight: 600 !important;
+  font-stretch: 87.5%;
+  letter-spacing: 0 !important;
+  line-height: 1.15 !important;
 }
 
-ytmusic-nav-bar {
-  background: transparent !important;
+ytmusic-carousel-shelf-basic-header-renderer .strapline,
+ytmusic-carousel-shelf-basic-header-renderer .strapline * {
+  font-size: 14px !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
 }
+
+/* Pictures: small corners, like a sleeve (round artist pictures stay round). */
+ytmusic-two-row-item-renderer:not([has-circle-cropped-thumbnail]) :is(.image, .image-wrapper, img, .thumbnail-overlay, .ripple),
+ytmusic-responsive-list-item-renderer:not([has-circle-cropped-thumbnail]) img,
+ytmusic-responsive-header-renderer .thumbnail:not([is-circle], .circle) img {
+  border-radius: 4px !important;
+}
+
+/* A hairline, so white covers do not vanish on light themes nor black ones on dark. */
+:is(ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer):not([has-circle-cropped-thumbnail]) img,
+ytmusic-player-queue-item img {
+  outline: 1px solid var(--app-border);
+  outline-offset: -1px;
+}
+
+/* Rows of songs: the one under the mouse, and the one that plays. */
+ytmusic-responsive-list-item-renderer:hover,
+ytmusic-player-queue-item:hover {
+  border-radius: 8px;
+  background: var(--app-hover) !important;
+}
+
+ytmusic-responsive-list-item-renderer[play-button-state]:not([play-button-state='default']),
+ytmusic-player-queue-item[selected] {
+  border-radius: 8px;
+  background: var(--app-soft) !important;
+}
+
+ytmusic-responsive-list-item-renderer[play-button-state]:not([play-button-state='default']) :is(.title, .title a),
+ytmusic-player-queue-item[selected] .song-title {
+  color: color-mix(in oklab, var(--app-accent) 60%, var(--app-text)) !important;
+}
+
+ytmusic-responsive-list-item-renderer .index {
+  color: var(--app-muted) !important;
+}
+
+/* An album's rows have no picture under the play sign, so it cannot stay white. */
+ytmusic-responsive-list-item-renderer[has-index] ytmusic-play-button-renderer {
+  --ytmusic-play-button-icon-color: var(--app-text) !important;
+}
+
+ytmusic-sort-filter-button-renderer button {
+  background: var(--app-surface) !important;
+}
+
+/* The arrows that move a shelf. */
+ytmusic-carousel-shelf-renderer yt-icon-button {
+  border-color: var(--app-border) !important;
+}
+
+/* Hovering one: YouTube Music only darkens the top of it; dim it all, evenly. */
+ytmusic-two-row-item-renderer:not([has-circle-cropped-thumbnail]) :is(.thumbnail-overlay, .ripple) {
+  overflow: hidden;
+}
+
+ytmusic-two-row-item-renderer ytmusic-background-overlay-renderer {
+  --ytmusic-background-overlay-background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.3)) !important;
+}
+
+/* ---------- menus and dialogs ---------- */
+
+ytmusic-menu-popup-renderer,
+ytmusic-multi-page-menu-renderer,
+ytmusic-multi-select-menu-renderer,
+ytmusic-popup-container tp-yt-paper-dialog,
+ytmusic-modal-with-title-and-button-renderer,
+ytmusic-mealbar-promo-renderer,
+tp-yt-paper-toast,
+ytmusic-search-box #suggestion-list {
+  border: 1px solid var(--app-border) !important;
+  border-radius: 12px !important;
+  background: var(--app-solid) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3) !important;
+  color: var(--app-text) !important;
+}
+
+/* (A long one scrolls; its scroll bar is no reason to scroll sideways too.) */
+ytmusic-menu-popup-renderer {
+  overflow-x: hidden !important;
+}
+
+/* What YouTube paints in them in fixed colours, for its own dark theme. */
+tp-yt-paper-toast :is(#text, #sub-text),
+ytmusic-modal-with-title-and-button-renderer :is(.title, .body),
+ytmusic-menu-popup-renderer yt-icon,
+yt-share-panel-title-v15-renderer #title,
+yt-share-target-renderer #title,
+yt-copy-link-renderer :is(#share-url, button) {
+  color: var(--app-text) !important;
+}
+
+yt-copy-link-renderer #bar {
+  border-color: transparent !important;
+  background: var(--app-surface2) !important;
+}
+
+yt-start-at-renderer {
+  border-color: var(--app-border) !important;
+}
+
+yt-start-at-renderer :is(#checkbox, #checkboxLabel, input) {
+  border-color: currentColor !important;
+  color: var(--app-text) !important;
+}
+
+/* The same in the comments. */
+ytd-comments-header-renderer #count *,
+yt-sort-filter-sub-menu-renderer yt-icon,
+ytd-comment-view-model :is(#author-text span, #content-text, #content-text span),
+ytd-commentbox #contenteditable-root {
+  color: var(--app-text) !important;
+}
+
+ytd-comment-simplebox-renderer #simplebox-placeholder,
+ytd-comment-view-model :is(#published-time-text a, #vote-count-middle, .more-button, .less-button) {
+  color: var(--app-muted) !important;
+}
+
+ytd-comment-view-model #content-text a {
+  color: var(--app-accent) !important;
+}
+
+ytd-comment-simplebox-renderer #placeholder-area,
+.ytSubThreadConnection {
+  border-color: var(--app-border) !important;
+}
+
+/* ---------- sidebar ---------- */
 
 ytmusic-guide-renderer {
   background: transparent !important;
 }
 
-ytmusic-guide-entry-renderer[active] tp-yt-paper-item {
-  background: var(--app-accent-soft) !important;
+ytmusic-guide-entry-renderer .title,
+ytmusic-guide-entry-renderer yt-icon {
+  color: var(--app-muted) !important;
+  fill: var(--app-muted) !important;
 }
 
-ytmusic-guide-entry-renderer[active] .title,
+ytmusic-guide-entry-renderer .title {
+  font-size: 15px !important;
+}
+
+ytmusic-guide-entry-renderer tp-yt-paper-item {
+  border-radius: 8px !important;
+}
+
+/* Where you are. */
+ytmusic-guide-entry-renderer[active] tp-yt-paper-item {
+  background: var(--app-soft) !important;
+}
+
+ytmusic-guide-entry-renderer:is([active], :hover) .title,
+ytmusic-guide-entry-renderer:hover yt-icon {
+  color: var(--app-text) !important;
+  fill: var(--app-text) !important;
+}
+
 ytmusic-guide-entry-renderer[active] yt-icon {
   color: var(--app-accent) !important;
   fill: var(--app-accent) !important;
-}
-
-ytmusic-search-box .search-box,
-ytmusic-search-box[opened] .search-container {
-  border-radius: 999px !important;
 }
 
 /* ---------- player bar ---------- */
@@ -342,17 +675,12 @@ html:root {
 }
 
 #player-bar-background {
-  background: var(--app-base) !important;
-  border: 0 !important;
-  /* Also fills the gap between the panels and the bar, where the page would
-     otherwise show through as it scrolls (with nothing playing the bar is just
-     below the window, and this fills the gap under the panels instead). */
-  box-shadow: 0 calc(-1 * var(--app-gap)) 0 var(--app-base) !important;
+  display: none !important;
 }
 
 ytmusic-player-bar {
   height: var(--app-bar-h) !important;
-  background: var(--app-base) !important;
+  background: transparent !important;
   grid-template-areas: 'middle start end' !important;
   color: var(--app-muted);
 }
@@ -363,7 +691,7 @@ ytmusic-player-bar .middle-controls {
 }
 
 ytmusic-player-bar .thumbnail-image-wrapper .image {
-  border-radius: 6px !important;
+  border-radius: 4px !important;
 }
 
 ytmusic-player-bar .content-info-wrapper {
@@ -372,11 +700,12 @@ ytmusic-player-bar .content-info-wrapper {
 
 ytmusic-player-bar .title {
   color: var(--app-text) !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
 }
 
 ytmusic-player-bar .byline,
-ytmusic-player-bar .byline a,
-ytmusic-player-bar .time-info {
+ytmusic-player-bar .byline a {
   color: var(--app-muted) !important;
 }
 
@@ -387,8 +716,7 @@ ytmusic-player-bar #left-controls {
   padding-top: 5px;
   box-sizing: border-box;
   position: relative;
-  width: auto !important;
-  flex: none !important;
+  width: 100% !important;
 }
 
 ytmusic-player-bar .left-controls-buttons {
@@ -400,20 +728,19 @@ ytmusic-player-bar .left-controls-buttons {
 ytmusic-player-bar #play-pause-button {
   --iron-icon-width: 22px !important;
   --iron-icon-height: 22px !important;
-  width: 38px !important;
-  height: 38px !important;
-  padding: 8px !important;
+  width: 46px !important;
+  height: 34px !important;
+  padding: 6px 12px !important;
   box-sizing: border-box !important;
-  border-radius: 50%;
+  border-radius: 10px;
   background: var(--app-accent) !important;
   color: var(--app-on-accent) !important;
-  --yt-icon-button-icon-color: var(--app-on-accent);
+  --yt-icon-button-icon-color: var(--app-on-accent) !important;
   margin: 0 10px !important;
-  transition: transform 0.12s;
 }
 
 ytmusic-player-bar #play-pause-button:hover {
-  transform: scale(1.04);
+  background: color-mix(in oklab, var(--app-accent) 86%, var(--app-text)) !important;
 }
 
 ytmusic-player-bar #play-pause-button yt-icon {
@@ -441,24 +768,31 @@ ytmusic-player-bar .toggle-player-page-button:hover {
   color: var(--app-text) !important;
 }
 
+/* The time, like a deck's counter: right end of the controls, above the seek bar. */
 ytmusic-player-bar .time-info {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 4px;
+  right: 12px;
+  top: 14px;
   margin: 0 !important;
-  display: flex;
-  justify-content: center;
-  font-size: 11px !important;
+  color: var(--app-text) !important;
+  font-size: 15px !important;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 
 ytmusic-player-bar #progress-bar {
-  top: 42px !important;
+  top: 48px !important;
   bottom: auto !important;
   margin: 0 !important;
   transform: none !important;
   --paper-slider-height: 4px;
+}
+
+/* (YouTube Music's own is a faint white, which a light background hides.) */
+ytmusic-player-bar #progress-bar #progressContainer,
+ytmusic-player-bar #volume-slider #progressContainer,
+ytmusic-player-bar #expand-volume-slider #progressContainer {
+  background: color-mix(in srgb, var(--app-text) 20%, transparent) !important;
 }
 
 ytmusic-player-bar #progress-bar #primaryProgress,
@@ -474,11 +808,6 @@ ytmusic-player-bar #expand-volume-slider .slider-knob-inner {
   border-color: var(--app-accent) !important;
 }
 
-ytmusic-player-bar #progress-bar #sliderBar,
-ytmusic-player-bar #progress-bar #progressContainer {
-  border-radius: 4px;
-}
-
 /* Volume and extras: right. */
 ytmusic-player-bar #right-controls {
   justify-content: flex-end !important;
@@ -491,6 +820,7 @@ ytmusic-player-bar #right-controls {
    need to be the app's (it ignores most of the page's colour variables). */
 
 ytmusic-miniplayer {
+  background: transparent !important;
   color: var(--app-muted) !important;
 }
 
@@ -498,13 +828,18 @@ ytmusic-miniplayer .ytmusicTrackInfoTitle {
   color: var(--app-text) !important;
 }
 
-ytmusic-miniplayer .ytmusicTrackInfoByline,
-ytmusic-miniplayer .ytMusicMiniPlayerTimeInfo {
+ytmusic-miniplayer .ytmusicTrackInfoByline {
   color: var(--app-muted) !important;
 }
 
+ytmusic-miniplayer .ytMusicMiniPlayerTimeInfo {
+  color: var(--app-text) !important;
+  font-size: 15px !important;
+  font-variant-numeric: tabular-nums;
+}
+
 ytmusic-miniplayer .ytmusicTrackInfoThumbnail {
-  border-radius: 6px !important;
+  border-radius: 4px !important;
 }
 
 /* The title block hugs its text, so the Album button sits right after it. */
@@ -526,9 +861,12 @@ ytmusic-miniplayer .ytSpecButtonShapeNextTonal {
   background: color-mix(in srgb, var(--app-text) 9%, transparent) !important;
 }
 
-/* Play / pause: the accent circle, as in the classic bar. */
+/* Play / pause: the same block as in the classic bar. */
 ytmusic-miniplayer .ytmusicPlayerControlsControlButton.ytmusicPlayerControlsPlayPauseButton button,
 ytmusic-miniplayer .ytmusicPlayerControlsControlButton.ytmusicPlayerControlsPlayPauseButton button:hover {
+  width: 46px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
   background: var(--app-accent) !important;
   color: var(--app-on-accent) !important;
 }
@@ -550,34 +888,22 @@ ytmusic-miniplayer .ytMusicMiniPlayerProgressBar::-webkit-slider-thumb {
 
 #ytmd-album-button {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   height: 30px;
   margin: 0 6px 0 10px;
-  padding: 0 12px 0 9px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--app-text);
-  font: 500 12px/1 Roboto, 'Segoe UI', sans-serif;
-  cursor: pointer;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--app-muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
   white-space: nowrap;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
-}
-
-#ytmd-album-button svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
+  cursor: pointer;
 }
 
 #ytmd-album-button:hover:not(:disabled) {
-  background: var(--app-accent-soft);
-  border-color: var(--app-accent);
-  color: var(--app-accent);
+  color: var(--app-text);
 }
 
 #ytmd-album-button:focus-visible {
@@ -593,27 +919,25 @@ ytmusic-miniplayer .ytMusicMiniPlayerProgressBar::-webkit-slider-thumb {
 /* ---------- now-playing page ---------- */
 
 ytmusic-player-page {
-  background: var(--app-panel) !important;
-  border-radius: var(--app-radius);
-}
-
-/* The open page reaches a gap further down than the panel outline: cut it to
-   the outline, just inside its edge, so nothing pokes out at any window size.
-   (Only while open: the small corner player lives inside this page too.) */
-ytmusic-app-layout[player-page-open] ytmusic-player-page {
-  clip-path: inset(1px 1px calc(var(--app-gap) + 1px) 1px round calc(var(--app-radius) - 1px));
+  background: transparent !important;
 }
 
 /* ---------- buttons drawn by the page that ignore its color variables ---------- */
+
+.ytSpecButtonShapeNextHost,
+ytmusic-nav-bar .sign-in-link {
+  border-radius: 8px !important;
+}
 
 .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal {
   background: var(--app-surface2) !important;
   color: var(--app-text) !important;
 }
 
-.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextFilled {
-  background: var(--app-text) !important;
-  color: var(--app-bg) !important;
+:is(.ytSpecButtonShapeNextMono, .ytSpecButtonShapeNextCallToAction).ytSpecButtonShapeNextFilled,
+ytmusic-nav-bar .sign-in-link {
+  background: var(--app-accent) !important;
+  color: var(--app-on-accent) !important;
 }
 
 .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextOutline {
@@ -625,11 +949,6 @@ ytmusic-app-layout[player-page-open] ytmusic-player-page {
   color: var(--app-text) !important;
 }
 
-.ytSpecButtonShapeNextCallToAction.ytSpecButtonShapeNextFilled {
-  background: var(--app-accent) !important;
-  color: var(--app-on-accent) !important;
-}
-
 .ytSpecButtonShapeNextCallToAction.ytSpecButtonShapeNextText,
 .ytSpecButtonShapeNextCallToAction.ytSpecButtonShapeNextOutline {
   color: var(--app-accent) !important;
@@ -637,14 +956,10 @@ ytmusic-app-layout[player-page-open] ytmusic-player-page {
 
 /* ---------- mini album art (bottom right while browsing) ---------- */
 
-/* The page puts it 48px from the window's right edge, not counting the 12px
-   scrollbar beside or inside the main panel: it sits as far from the panel's
-   right edge as from its bottom edge (16px) instead, in both player bars.
-   shortcut: assumes the page scrolls (has its scrollbar); on a page too short
-   to scroll it sits 12px further from the edge than from the bottom. */
+/* The small player in the corner: as far from the panel's edge as from the player bar. */
 ytmusic-player[player-ui-state='MINIPLAYER'] {
   left: auto !important;
-  right: 28px !important;
+  right: calc(24px + var(--app-gap)) !important;
 }
 
 @keyframes ytmd-spin {
@@ -669,7 +984,7 @@ ytmusic-player[player-ui-state='MINIPLAYER'] {
 html:not([ytmd-ad]):not([ytmd-case-on]) ytmusic-player[player-ui-state='MINIPLAYER'][playback-mode='ATV_PREFERRED'] {
   border-radius: 50% !important;
   overflow: hidden !important;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 0 3px var(--app-accent) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45) !important;
   animation: ytmd-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
 
@@ -692,8 +1007,7 @@ html:not([ytmd-ad]):not([ytmd-case-on]) ytmusic-player[player-ui-state='MINIPLAY
   height: 22px;
   margin: -11px 0 0 -11px;
   border-radius: 50%;
-  background: var(--app-base);
-  box-shadow: 0 0 0 3px var(--app-accent);
+  background: var(--app-bg);
   pointer-events: none;
   z-index: 1;
 }
@@ -753,7 +1067,8 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
   cursor: grabbing;
 }
 
-#ytmd-case .box {
+/* (The box and the shadow are in the case's shadow root, see the page helper.) */
+#ytmd-case::part(box) {
   position: absolute;
   left: 12px;
   top: 22px;
@@ -770,14 +1085,14 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
   box-sizing: border-box;
   overflow: hidden;
   backface-visibility: hidden;
-  background: var(--case-plastic, #101014);
-  border: 1px solid var(--case-edge, rgba(255, 255, 255, 0.22));
+  background: var(--case-plastic);
+  border: 1px solid var(--case-edge, rgba(255, 255, 255, 0.2));
 }
 
 #ytmd-case .front,
 #ytmd-case .back {
   inset: 0;
-  border-radius: 4px;
+  border-radius: 2px;
 }
 
 #ytmd-case .front {
@@ -792,16 +1107,18 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
   justify-content: flex-end;
   padding: 12px;
   color: #fff;
-  font: 500 12px/1.3 Roboto, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  line-height: 1.3;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
 /* The ridged plastic strip down the left of a CD case. */
 #ytmd-case .hinge {
   flex: none;
-  width: 20px;
-  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.16) 0 2px, rgba(0, 0, 0, 0.35) 2px 5px), var(--case-hinge, #1b1b21);
-  border-right: 1px solid rgba(255, 255, 255, 0.18);
+  width: 14px;
+  background: repeating-linear-gradient(rgba(255, 255, 255, 0.1) 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.35) 60%, rgba(255, 255, 255, 0.08)), var(--case-hinge);
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.6);
 }
 
 #ytmd-case .front img {
@@ -836,18 +1153,17 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
   font-weight: 700;
 }
 
-/* Shine across the clear plastic. */
-#ytmd-case .front::after,
-#ytmd-case .back::after {
+/* A window reflected in the clear plastic: two hard-edged bands. */
+#ytmd-case .front::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(115deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.05) 30%, transparent 46%, transparent 72%, rgba(255, 255, 255, 0.12));
+  background: linear-gradient(112deg, transparent 34%, rgba(255, 255, 255, 0.1) 34.2% 43%, transparent 43.2% 47%, rgba(255, 255, 255, 0.05) 47.2% 50%, transparent 50.2%);
   pointer-events: none;
 }
 
 #ytmd-case .side {
-  background: linear-gradient(rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.08)), var(--case-side, #2a2a33);
+  background: var(--case-side);
 }
 
 #ytmd-case .left,
@@ -874,26 +1190,26 @@ html[ytmd-case-on] ytmusic-player[player-ui-state='MINIPLAYER'] {
   top: 71px;
 }
 
+/* Lit from above: the top is lighter, the bottom darker. */
 #ytmd-case .top {
   transform: rotateX(90deg) translateZ(78px);
+  background: linear-gradient(rgba(255, 255, 255, 0.25) 0 0), var(--case-side);
 }
 
 #ytmd-case .bottom {
   transform: rotateX(-90deg) translateZ(78px);
+  background: linear-gradient(rgba(0, 0, 0, 0.35) 0 0), var(--case-side);
 }
 
-#ytmd-case .shadow {
+#ytmd-case::part(shadow) {
   position: absolute;
   left: 30px;
   right: 30px;
   bottom: 4px;
   height: 14px;
   border-radius: 50%;
-  background: radial-gradient(rgba(0, 0, 0, 0.5), transparent 70%);
+  background: radial-gradient(oklch(from var(--app-bg) calc(l * 0.4) calc(c * 3) h / 0.55), transparent 70%);
   pointer-events: none;
-  /* Smaller and fainter while the case floats up (the Float animation). */
-  transform: scale(calc(1 - var(--lift, 0) / 45));
-  opacity: calc(1 - var(--lift, 0) / 30);
 }
 
 /* ---------- keeping the player bar tidy at every window width ---------- */
@@ -943,6 +1259,16 @@ ytmusic-player-bar .content-info-wrapper .byline {
   text-overflow: ellipsis !important;
 }
 
+/* YouTube Music makes a flex row of every "artist • plays • album" line. Long ones
+   then lose their last part without any dots ("Beach House • •"). */
+yt-formatted-string[ellipsis-truncate-styling].complex-string:not([is-empty]) {
+  display: block;
+}
+
+yt-formatted-string[ellipsis-truncate-styling].complex-string > .yt-formatted-string {
+  display: inline;
+}
+
 ytmusic-player-bar #right-controls {
   gap: 2px;
 }
@@ -955,25 +1281,11 @@ ytmusic-player-bar #right-controls {
   }
 }
 
-/* Small windows: the album button keeps its icon and drops the word, and the
-   controls column gets a little more of the width. */
+/* Small windows: the controls column gets a little more of the width. */
 @media (max-width: 900px) {
   ytmusic-player-bar {
     --ytmd-left: 32%;
     --ytmd-mid: 42%;
-  }
-
-  #ytmd-album-button {
-    padding: 0 7px;
-    margin: 0 4px;
-  }
-
-  #ytmd-album-button span {
-    display: none;
-  }
-
-  ytmusic-player-bar .time-info {
-    font-size: 10px !important;
   }
 }
 
@@ -988,22 +1300,9 @@ ytmusic-player-bar #right-controls {
   }
 }
 
-ytmusic-nav-bar .center-content {
-  margin-right: 12px;
-}
+/* ---------- scrollbars and the sidebar's list ---------- */
 
-/* ---------- sidebar: keep its list and scrollbar inside the panel ---------- */
-
-ytmusic-app {
-  --ytmd-bottom: var(--app-bar-h);
-}
-
-ytmusic-app:has(ytmusic-app-layout[player-ui-state='INACTIVE']) {
-  --ytmd-bottom: 0px;
-}
-
-/* No arrow buttons on any scrollbar; just the slim rounded thumb. */
-/* Every scroll area uses the slim rounded scrollbar above. (Setting the newer
+/* Every scroll area uses the slim scrollbar above. (Setting the newer
    scrollbar-width / scrollbar-color, as some page areas do, switches to Windows'
    own scrollbar, which draws arrow buttons that sit on the panel edges.) */
 * {
@@ -1017,12 +1316,10 @@ ytmusic-app:has(ytmusic-app-layout[player-ui-state='INACTIVE']) {
   height: 0 !important;
 }
 
-/* The sidebar's content stops at the panel's inner edges, so its scrollbar
-   sits inside the panel instead of on top of the border. */
 #guide[opened] ytmusic-guide-renderer {
   box-sizing: border-box !important;
-  width: calc(240px - var(--app-gap)) !important;
-  height: calc(100vh - 64px - var(--ytmd-bottom) - var(--app-gap) - 6px) !important;
+  width: 239px !important;
+  height: calc(100vh - 64px - var(--ytmd-bottom)) !important;
   padding-right: 4px !important;
   /* The page reserves room for its player bar here; the height above already leaves it out. */
   padding-bottom: 8px !important;
@@ -1037,22 +1334,6 @@ ytmusic-guide-renderer ::-webkit-scrollbar-thumb {
   border-width: 2px;
 }
 
-/* The page lays the sidebar out from the window edge, but its panel starts 8px
-   in: items, dividers and buttons sit evenly inside the panel instead (the
-   chosen item 4px from each side), with the icons still under the menu button. */
-#guide[opened] ytmusic-guide-section-renderer {
-  padding: 0 0 0 12px !important;
-}
-
-#guide[opened] ytmusic-guide-entry-renderer tp-yt-paper-item {
-  padding-left: 12px !important;
-}
-
-#guide[opened] ytmusic-guide-signin-promo-renderer {
-  padding: 0 12px 0 24px !important;
-}
-
-
 /* ---------- lyrics (Lyrics tab) ---------- */
 
 /* More room for the lyrics: the side panel takes about half the page and the
@@ -1062,8 +1343,7 @@ ytmusic-player-page[ytmd-lyrics-open] #side-panel {
   max-width: 820px !important;
 }
 
-/* Fewer lines on screen: no divider under the tabs, and the moving underline
-   is a short rounded bar in the accent colour. */
+/* No divider under the tabs, and a line in the accent under the chosen one. */
 ytmusic-player-page tp-yt-paper-tabs.tab-header-container {
   border-bottom: 0 !important;
 }
@@ -1082,6 +1362,14 @@ ytmusic-player-page tp-yt-paper-tab,
 ytmusic-playlist-form tp-yt-paper-tab {
   color: var(--app-muted) !important;
   --paper-tab-ink: var(--app-text) !important;
+}
+
+ytmusic-player-page tp-yt-paper-tab,
+ytmusic-player-page tp-yt-paper-tab * {
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
 }
 
 ytmusic-player-page tp-yt-paper-tab.iron-selected,
@@ -1107,22 +1395,7 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   height: 100%;
   min-height: 260px;
   overflow: hidden;
-  isolation: isolate;
   user-select: none;
-}
-
-/* The album's colours glow softly behind the words, with no box edges. */
-#ytmd-lyrics::before {
-  content: '';
-  position: absolute;
-  inset: -60px;
-  z-index: -1;
-  background: var(--ytmd-lyrics-art, none) center / cover no-repeat;
-  filter: blur(60px) saturate(1.6);
-  opacity: 0.32;
-  -webkit-mask-image: radial-gradient(closest-side, #000 35%, transparent);
-  mask-image: radial-gradient(closest-side, #000 35%, transparent);
-  pointer-events: none;
 }
 
 /* Lines fade in at the top and out at the bottom. */
@@ -1130,8 +1403,7 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   position: absolute;
   inset: 0 0 26px 0;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 74%, transparent);
-  mask-image: linear-gradient(transparent, #000 18%, #000 74%, transparent);
+  mask-image: linear-gradient(transparent, #000 8%, #000 88%, transparent);
 }
 
 #ytmd-lyrics .lines {
@@ -1150,8 +1422,9 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   position: absolute;
   left: 20px;
   top: 42%;
-  font: 800 22px/1 'Segoe UI', Roboto, sans-serif;
-  letter-spacing: 0.35em;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
   color: var(--app-text);
   opacity: 0;
   transition: opacity 0.35s ease;
@@ -1174,43 +1447,42 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
 
 #ytmd-lyrics .line {
   --d: 3;
-  margin: 0 0 22px;
-  font: 800 clamp(22px, 2.4vw, 32px) / 1.22 'YouTube Sans', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
-  letter-spacing: -0.015em;
+  margin: 0 0 18px;
+  font-size: clamp(24px, 2.35vw, 34px);
+  font-weight: 600;
+  font-stretch: 87.5%;
+  line-height: 1.16;
   color: var(--app-text);
-  /* The further from the line being sung, the fainter and softer. */
-  opacity: calc(0.62 - var(--d) * 0.09);
-  filter: blur(calc(var(--d) * 0.35px));
+  opacity: 0.56;
   cursor: pointer;
-  transform-origin: left center;
-  transform: translateY(var(--shift, 0px)) scale(1);
+  transform: translateY(var(--shift, 0px));
   /* Every line glides to its new place, the ones further from the sung line a
      little slower, so the whole block moves like a gentle wave rather than a jump.
      (A delay instead would freeze them for a moment whenever a line comes quickly.) */
-  transition: transform calc(0.7s + var(--d) * 80ms) cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.5s ease, filter 0.5s ease, color 0.5s ease, text-shadow 0.5s ease;
-  text-shadow: none !important;
+  transition: transform calc(0.7s + var(--d) * 80ms) cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease, color 0.5s ease;
 }
 
 #ytmd-lyrics .lines.instant .line {
-  transition: opacity 0.5s ease, filter 0.5s ease, color 0.5s ease;
+  transition: opacity 0.5s ease, color 0.5s ease;
 }
 
-/* The line being sung: accent colour, sharp, a little bigger, glowing. */
+/* Already sung: a trace of the accent stays. */
+#ytmd-lyrics .line.past {
+  color: color-mix(in oklab, var(--app-accent) 60%, var(--app-text));
+  opacity: 0.45;
+}
+
+/* The line being sung. */
 #ytmd-lyrics .line.now {
   color: var(--app-accent);
   opacity: 1;
-  filter: none;
-  transform: translateY(var(--shift, 0px)) scale(1.035);
-  text-shadow: 0 0 24px color-mix(in srgb, var(--app-accent) 40%, transparent) !important;
 }
 
-/* Karaoke: the line being sung starts in the text colour and each word fills
-   with the glowing accent as it is sung: a copy of the word on top, uncovered
-   from left to right (see startKaraoke). */
+/* Karaoke: the line being sung starts in the text colour and each word fills with
+   the accent as it is sung: a copy of the word on top, uncovered from left to right
+   (see startKaraoke). */
 #ytmd-lyrics[karaoke] .line.now:not(.pause) {
   color: var(--app-text);
-  text-shadow: none !important;
 }
 
 #ytmd-lyrics[karaoke] .line.now .w {
@@ -1227,24 +1499,33 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
 #ytmd-lyrics[karaoke] .line.now .w::after {
   content: attr(data-text);
   position: absolute;
-  left: 0;
-  top: 0;
+  inset: 0;
+  /* The word's box and a line of text share their middle: exactly over the word. */
+  display: flex;
+  align-items: center;
   white-space: pre;
   color: var(--app-accent);
-  text-shadow: 0 0 18px color-mix(in srgb, var(--app-accent) 55%, transparent);
   clip-path: inset(-0.4em 100% -0.4em 0);
   pointer-events: none;
 }
 
 #ytmd-lyrics .line:hover {
   opacity: 0.9;
-  filter: none;
 }
 
-/* A gap in the singing: three soft dots. */
+/* A gap in the singing: three soft dots, pulsing while the song plays through it. */
 #ytmd-lyrics .line.pause {
   font-size: 22px;
-  letter-spacing: 0.35em;
+}
+
+html[ytmd-playing] ytmusic-app-layout[player-page-open] #ytmd-lyrics:not(.waiting) .line.pause.now {
+  --pulse: ytmd-breathe 1.6s ease-in-out 0.5s infinite;
+}
+
+@keyframes ytmd-breathe {
+  50% {
+    opacity: 0.45;
+  }
 }
 
 /* Untimed lyrics: they glide along with the song at a steady pace, and the
@@ -1252,7 +1533,6 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
    the accent colour, because the timing is only a guess. */
 #ytmd-lyrics.plain .line {
   opacity: max(0.3, calc(0.95 - var(--d) * 0.12));
-  filter: none;
   cursor: default;
   font-size: clamp(19px, 2vw, 26px);
   transition: transform 0.45s linear, opacity 0.8s ease, color 0.5s ease;
@@ -1263,10 +1543,10 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   margin: 0;
 }
 
-/* Lines rise in one after another when a song's lyrics first appear. */
+/* Lines rise in one after another when a song's lyrics first appear. The dots'
+   pulse runs beside it: in its place, the dots would rise in again after each gap. */
 #ytmd-lyrics .lines.enter .line {
-  animation: ytmd-line-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(var(--i, 0) * 45ms);
+  animation: ytmd-line-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 45ms) backwards, var(--pulse, none);
 }
 
 @keyframes ytmd-line-in {
@@ -1280,9 +1560,9 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
   position: absolute;
   left: 20px;
   bottom: 8px;
-  font: 500 11px/1 Roboto, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  line-height: 1;
   color: var(--app-muted);
-  opacity: 0.7;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1300,7 +1580,13 @@ ytmusic-tab-renderer[ytmd-synced] > :not(#ytmd-lyrics) {
 /* ---------- CD colours (3D case and the now-playing CD) ---------- */
 
 /* Each style sets the case plastic, its edges, the hinge strip and the sides.
-   Smoke is the original look. */
+   Smoke and Accent are made of your colours. */
+:root {
+  --case-plastic: oklch(from var(--app-bg) 0.17 c h);
+  --case-hinge: oklch(from var(--app-bg) 0.21 calc(c * 1.1) h);
+  --case-side: oklch(from var(--app-glow) 0.42 calc(c * 0.6) h);
+}
+
 html[ytmd-cd='clear'] {
   --case-plastic: rgba(235, 240, 248, 0.18);
   --case-edge: rgba(255, 255, 255, 0.55);
@@ -1309,10 +1595,10 @@ html[ytmd-cd='clear'] {
 }
 
 html[ytmd-cd='accent'] {
-  --case-plastic: color-mix(in srgb, var(--app-accent) 40%, #0c0c10);
-  --case-edge: color-mix(in srgb, var(--app-accent) 70%, #fff);
-  --case-hinge: color-mix(in srgb, var(--app-accent) 55%, #000);
-  --case-side: color-mix(in srgb, var(--app-accent) 65%, #111);
+  --case-plastic: oklch(from var(--app-accent) calc(l * 0.6) c h);
+  --case-edge: oklch(from var(--app-accent) 0.92 calc(c * 0.5) h / 0.5);
+  --case-hinge: oklch(from var(--app-accent) calc(l * 0.62) c h);
+  --case-side: oklch(from var(--app-accent) calc(l * 0.78) c h);
 }
 
 html[ytmd-cd='pearl'] {
@@ -1353,30 +1639,28 @@ html[ytmd-page-cd] ytmusic-player[player-ui-state='PLAYER_PAGE_OPEN'] #song-imag
   animation: ytmd-fade-in 0.45s ease;
 }
 
-#ytmd-case.on-page .shadow {
+#ytmd-case.on-page::part(shadow) {
   bottom: -2px;
   height: 18px;
-  background: radial-gradient(rgba(0, 0, 0, 0.55), transparent 70%);
 }
 
 /* The CD / Cover switch, top-left over the picture, and YouTube Music's own
-   Song / Video switch above it: the same dark pill, the chosen side in the accent. */
+   Song / Video switch above it: the same dark block, the chosen side light. */
 #ytmd-page-cd-switch {
   position: fixed;
   z-index: 4;
   display: inline-flex;
   border: 0;
   cursor: pointer;
-  font: 600 12px/1 Roboto, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  line-height: 1;
 }
 
 #ytmd-page-cd-switch,
 ytmusic-av-toggle .av-toggle {
   padding: 3px !important;
-  border-radius: 999px !important;
-  background: rgba(0, 0, 0, 0.45) !important;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  border-radius: 8px !important;
+  background: rgba(0, 0, 0, 0.6) !important;
   transition: opacity 0.35s ease;
 }
 
@@ -1394,9 +1678,9 @@ html[ytmd-controls-idle] ytmusic-av-toggle .av-toggle:not(:hover):not(:focus-wit
 #ytmd-page-cd-switch span,
 ytmusic-av-toggle .song-button,
 ytmusic-av-toggle .video-button {
-  border-radius: 999px !important;
+  border-radius: 6px !important;
   background: transparent !important;
-  color: rgba(255, 255, 255, 0.75) !important;
+  color: rgba(255, 255, 255, 0.8) !important;
   transition: background-color 0.25s, color 0.25s;
 }
 
@@ -1406,7 +1690,6 @@ ytmusic-av-toggle [aria-pressed='true'] {
   background: var(--app-accent) !important;
   color: var(--app-on-accent) !important;
 }
-
 
 /* ---------- smooth changes ---------- */
 
@@ -1458,36 +1741,15 @@ ytmusic-player-page tp-yt-paper-tab {
   }
 }
 
-/* The tab bar that sticks while scrolling (Library, Explore): the panel colour, not black. */
-ytmusic-tabs.stuck {
-  background-color: var(--app-panel) !important;
-}
-
-/* Hovering an album or playlist picture: YouTube Music only darkens the top of
-   it, in a square that ignores the rounded corners. Instead the whole picture
-   dims evenly, cut to its own rounded shape (round artist pictures stay round). */
-ytmusic-two-row-item-renderer:not([has-circle-cropped-thumbnail]) .thumbnail-overlay,
-ytmusic-two-row-item-renderer:not([has-circle-cropped-thumbnail]) .ripple {
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-ytmusic-two-row-item-renderer ytmusic-background-overlay-renderer {
-  --ytmusic-background-overlay-background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.3)) !important;
-}
-
 /* ---------- spectrum seek bar (optional) ---------- */
 
-/* The glowing spectrum sits where the seek bar track was. It lets every click
-   through, so seeking works exactly as before. */
+/* The spectrum sits where the seek bar track was. It lets every click through, so
+   seeking works exactly as before. */
 #ytmd-viz {
   position: absolute;
   z-index: 0;
   height: 22px;
   pointer-events: none;
-  /* A soft glow in the accent colour, gentle rather than bright. */
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--app-accent) 55%, transparent))
-    drop-shadow(0 0 10px color-mix(in srgb, var(--app-accent) 22%, transparent));
 }
 
 #ytmd-viz[hidden] {
@@ -1495,9 +1757,9 @@ ytmusic-two-row-item-renderer ytmusic-background-overlay-renderer {
 }
 
 /* The plain track steps aside; its ball stays on top as the playhead, a darker
-   shade of the accent so it stands out on the glowing line. */
+   shade of the accent so it stands out on the line. */
 html[ytmd-viz] {
-  --ytmd-ball: color-mix(in srgb, var(--app-accent) 68%, #000);
+  --ytmd-ball: oklch(from var(--app-accent) calc(l * 0.74) c h);
 }
 
 html[ytmd-viz] ytmusic-player-bar #progress-bar {
@@ -1513,7 +1775,6 @@ html[ytmd-viz] ytmusic-player-bar #progress-bar #secondaryProgress {
 html[ytmd-viz] ytmusic-player-bar #progress-bar .slider-knob-inner {
   background: var(--ytmd-ball) !important;
   border-color: var(--ytmd-ball) !important;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--app-accent) 70%, transparent);
 }
 
 /* The newer bar's seek line runs along its top edge, over the page. With the
@@ -1535,5 +1796,4 @@ html[ytmd-viz] ytmusic-miniplayer .ytMusicMiniPlayerProgressBar {
 html[ytmd-viz] ytmusic-miniplayer .ytMusicMiniPlayerProgressBar::-webkit-slider-thumb {
   margin-top: 4px !important;
   background-color: var(--ytmd-ball) !important;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--app-accent) 70%, transparent) !important;
 }

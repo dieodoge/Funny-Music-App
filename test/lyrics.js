@@ -5,7 +5,7 @@ const { sleep, until, report, startApp, waitForMusic } = require('./helpers');
 const { check, finish } = report();
 (async () => {
   const { app, ytm, shell } = await startApp('lyrics', { glass: true, colors: { accent: '#c2185b', background: '#fbe8ee', text: '#3a1424' }, window: { x: 60, y: 40, width: 1300, height: 760 } });
-  await require('./pick-song')(ytm);
+  await require('./pick-song')(ytm, 'beach house wildflower depression cherry'); // (has timed lyrics)
   await waitForMusic(ytm, 60000);
   await ytm.evaluate(() => { const t = [...document.querySelectorAll('ytmusic-player-page tp-yt-paper-tab')].find(t => /lyrics/i.test(t.textContent)); t.click(); });
   const shown = await until(() => ytm.evaluate(() => { const s = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button'); if (s && s.offsetParent) s.click(); const l = document.getElementById('ytmd-lyrics'); return l && l.isConnected && l.querySelectorAll('.line').length; }), 120000);
@@ -35,8 +35,8 @@ const { check, finish } = report();
   const karaokeDefault = await shell.evaluate(() => document.getElementById('toggle-karaoke').checked);
   const filling = await until(async () => { const f = await fills(); return f && f.words > 1 && f.done.length === f.words && f.done.some((p) => p > 0) && f.done.some((p) => p < 1) ? f : null; }, 10000, 120);
   check('Karaoke is on by default and the sung words fill one after another', karaokeDefault && Boolean(filling) && filling.accent, filling ? `line ${filling.line}: ${filling.done.join(' ')}` : 'no fill seen');
-  // Pause once a word has filled and another has not.
-  await until(async () => { const f = await fills(); return f && f.done.includes(1) && f.done.some((p) => p < 1); }, 15000, 60);
+  // Pause once a word has filled and at least half the line is still to come.
+  await until(async () => { const f = await fills(); return f && f.done.includes(1) && f.words > 3 && f.done.filter((p) => p === 0).length >= f.words / 2; }, 30000, 60);
   await ytm.evaluate(() => document.querySelector('ytmusic-player video').pause());
   await sleep(400);
   const held1 = await fills();
@@ -54,6 +54,7 @@ const { check, finish } = report();
     const end = performance.now() + 700;
     while (performance.now() < end && row.classList.contains('now')) {
       await new Promise((r) => requestAnimationFrame(r));
+      if (!row.classList.contains('now')) break; // the next line has begun
       frames++;
       if (filled.some((a) => a.effect.getComputedTiming().progress !== 1)) dark++;
     }
@@ -69,8 +70,8 @@ const { check, finish } = report();
     return { text: colour('var(--app-text)'), muted: colour('var(--app-muted)'), chosen: getComputedStyle(tabs.find((t) => t.classList.contains('iron-selected'))).color, others: [...new Set(tabs.filter((t) => !t.classList.contains('iron-selected')).map((t) => getComputedStyle(t).color))] };
   });
   check('The tab labels are in your text colours (readable on this light preset)', tabColours.chosen === tabColours.text && tabColours.others.every((c) => c === tabColours.muted), JSON.stringify(tabColours));
-  await require('./screen-grab')(app, path.join(__dirname, 'out', '16-lyrics.png'));
-  const target = await ytm.evaluate(() => { const rows = document.querySelectorAll('#ytmd-lyrics .line'); const r = rows[Math.min(rows.length - 1, 25)]; return { time: Number(r.dataset.time), idx: r.dataset.index }; });
+  await ytm.screenshot({ path: path.join(__dirname, 'out', '16-lyrics.png') }).catch(() => {});
+  const target = await ytm.evaluate(() => { const rows = document.querySelectorAll('#ytmd-lyrics .line'); const r = rows[Math.min(rows.length - 1, 8)]; return { time: Number(r.dataset.time), idx: r.dataset.index }; });
   await ytm.evaluate((i) => document.querySelectorAll('#ytmd-lyrics .line')[Number(i)].click(), target.idx);
   await sleep(1500);
   const n3 = await now();
@@ -137,7 +138,7 @@ const { check, finish } = report();
   const early = await shiftAt(0.15);
   const late = await shiftAt(0.85);
   check('Untimed lyrics scroll along with the song', Number.isFinite(early) && Number.isFinite(late) && early - late > 40, `${early}px early, ${late}px late`);
-  await require('./screen-grab')(app, path.join(__dirname, 'out', '17-lyrics-untimed.png'));
+  await ytm.screenshot({ path: path.join(__dirname, 'out', '17-lyrics-untimed.png') }).catch(() => {});
 
   // YouTube Music reuses the Lyrics panel for Up next: the queue must show there.
   const tabs = 'ytmusic-player-page tp-yt-paper-tab';
@@ -158,8 +159,12 @@ const { check, finish } = report();
     ipcMain.removeHandler('lyrics:get');
     ipcMain.handle('lyrics:get', () => ({ synced: [], plain: '', instrumental: false }));
   });
-  await ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); (n.querySelector('button') || n).click(); });
-  await sleep(4000);
+  // (YouTube Music greys the tab out for some songs without lyrics: on to one where it opens.)
+  await until(async () => {
+    await ytm.evaluate(() => { const n = document.querySelector('ytmusic-player-bar .next-button'); (n.querySelector('button') || n).click(); });
+    await sleep(4000);
+    return ytm.evaluate((sel) => [...document.querySelectorAll(sel)].some((t) => /lyrics/i.test(t.textContent) && !t.hasAttribute('disabled')), tabs);
+  }, 60000);
   // Hide YouTube Music's own lyrics too, the moment they arrive (all but the test's stand-in below).
   await ytm.evaluate(() => {
     const wipe = () => document.querySelectorAll('ytmusic-player-page ytmusic-description-shelf-renderer:not([data-test])').forEach((d) => d.remove());
@@ -290,6 +295,44 @@ const { check, finish } = report();
     };
   }), 20000);
   check('Karaoke splits lines without spaces into words, each on one row', Boolean(split) && split.words > 3 && split.rows > 1 && split.eachOnOneRow && split.en === 'First|line,|with|a|comma', JSON.stringify(split));
+
+  // A gap in the singing: the dots pulse while it plays, hold still on pause, and the pulse
+  // neither stops the lines rising in nor makes the dots rise in again when the gap ends.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('lyrics:get');
+    ipcMain.handle('lyrics:get', (e, q) => {
+      globalThis.__asked.push(q.title);
+      return { synced: [{ time: 0, text: '' }, { time: 60, text: 'After the gap' }, { time: 70, text: 'The end' }], plain: '', instrumental: false };
+    });
+  });
+  await ytm.evaluate(() => {
+    window.__rises = new Map(); // row -> times it rose in
+    document.addEventListener('animationstart', (e) => {
+      if (e.animationName === 'ytmd-line-in') window.__rises.set(e.target, (window.__rises.get(e.target) || 0) + 1);
+    }, true);
+  });
+  await changeSong('next', '');
+  const dots = () => ytm.evaluate(async () => {
+    const row = document.querySelector('#ytmd-lyrics .line.pause');
+    if (!row) return null;
+    let faintest = 1;
+    const end = performance.now() + 2000; // longer than one pulse
+    while (performance.now() < end) {
+      await new Promise((r) => requestAnimationFrame(r));
+      faintest = Math.min(faintest, Number(getComputedStyle(row).opacity));
+    }
+    return { now: row.classList.contains('now'), faintest: +faintest.toFixed(2), running: document.getAnimations().filter((a) => a.effect && a.effect.target === row && a.playState === 'running') /* (YouTube's own row.getAnimations() finds nothing) */.map((a) => a.animationName), rises: window.__rises.get(row) || 0 };
+  });
+  const pulsing = await until(async () => { await keepLyricsOpen(); const d = await dots(); return d && d.now && d.running.includes('ytmd-breathe') && d; }, 30000);
+  check('The dots pulse during a gap in the singing', Boolean(pulsing) && pulsing.faintest < 0.55, JSON.stringify(pulsing));
+  await ytm.evaluate(() => document.querySelector('ytmusic-player video').pause());
+  await sleep(1000);
+  const still = await dots();
+  check('Pausing the song stops the pulse', Boolean(still) && still.now && still.faintest === 1 && !still.running.length, JSON.stringify(still));
+  await ytm.evaluate(() => { const v = document.querySelector('ytmusic-player video'); v.currentTime = 62; v.play(); });
+  await until(() => ytm.evaluate(() => /After/.test(document.querySelector('#ytmd-lyrics .line.now').textContent)), 10000);
+  const after = await dots();
+  check('After the gap the dots stop pulsing and do not rise in again', Boolean(after) && !after.now && !after.running.length && after.rises === 1, JSON.stringify(after));
 
   await app.close().catch(() => {});
   finish();

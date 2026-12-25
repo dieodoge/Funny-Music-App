@@ -5,10 +5,14 @@
 const path = require('path');
 const fs = require('fs');
 const { sleep, until, report, skipAdvert, startApp, waitForMusic } = require('./helpers');
+const { PRESETS } = require('../src/theme');
 const { check, finish } = report();
 (async () => {
-  // A light preset, so the app itself is light while the taskbar keeps the system's colours.
+  // A light preset, so the app itself is light while the taskbar keeps the system's colours
+  // (as it was saved before December 2026).
   const { app, ytm, shell, profile } = await startApp('extras', { colors: { accent: '#c2185b', background: '#fbe8ee', text: '#3a1424' }, window: { x: 60, y: 40, width: 1240, height: 820 } });
+  const accent = await ytm.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--app-accent').trim());
+  check('A preset saved with its old colours becomes the new version', accent === PRESETS.find((p) => p.id === 'raspberry-blush').accent, accent);
   // Watch what the app puts on the taskbar and what the music page reports.
   await app.evaluate(({ BrowserWindow, ipcMain }) => {
     const w = BrowserWindow.getAllWindows()[0];
@@ -70,7 +74,7 @@ const { check, finish } = report();
   await waitForMusic(ytm);
 
   // Sleep timer, sped up: 15 minutes become 2 seconds.
-  await shell.click('#btn-settings');
+  await ytm.click('#ytmd-settings');
   await app.evaluate(() => {
     const real = globalThis.setTimeout;
     globalThis.__realTimeout = real;
@@ -81,13 +85,13 @@ const { check, finish } = report();
   const expected = new Date(Date.now() + 15 * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   check('Choosing a sleep time says when the music will pause', Boolean(note) && note.includes(expected), `${note} (expected ${expected})`);
   const slept = await until(paused, 8000, 200);
-  const reset = await until(() => shell.evaluate(() => document.getElementById('sleep-timer').value === '0' && document.getElementById('sleep-note').textContent), 3000, 200);
+  const reset = await until(() => shell.evaluate(() => document.getElementById('sleep-timer').value === '0' && !document.getElementById('sleep-note').textContent), 3000, 200);
   check('When the time is up the music pauses and the timer goes back to Off', Boolean(slept && reset), `paused ${slept}, ${reset}`);
   await app.evaluate(() => { globalThis.setTimeout = globalThis.__realTimeout; });
   await shell.selectOption('#sleep-timer', '30');
   await sleep(300);
   await shell.selectOption('#sleep-timer', '0');
-  const off = await until(() => shell.evaluate(() => /after a while/.test(document.getElementById('sleep-note').textContent)), 3000, 100);
+  const off = await until(() => shell.evaluate(() => !document.getElementById('sleep-note').textContent), 3000, 100);
   check('A sleep timer can be turned off again', Boolean(off));
 
   // Discord switch: on by default, remembered when turned off.
@@ -96,16 +100,16 @@ const { check, finish } = report();
   await sleep(1200);
   const saved = JSON.parse(fs.readFileSync(path.join(profile, 'ytm-desktop.json'), 'utf8'));
   check('"Show on Discord" is on by default and is remembered when turned off', discordOn && saved.discord === false, `default ${discordOn}, saved ${saved.discord}`);
-  await shell.evaluate(() => document.querySelector('#drawer').scrollTo(0, 1e5));
+  await shell.evaluate(() => document.querySelector('.drawer-body').scrollTo(0, 1e5));
   await sleep(400);
   await shell.screenshot({ path: path.join(__dirname, 'out', '20-playback-panel.png') });
 
   // A downloaded update shows the button (not pressed: that would install it).
-  const hiddenFirst = await shell.evaluate(() => document.getElementById('btn-update').hidden);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('update:ready', '9.9.9'));
-  const shown = await until(() => shell.evaluate(() => { const b = document.getElementById('btn-update'); return !b.hidden && b.getBoundingClientRect().width > 40 && b.title; }), 3000, 100);
+  const hiddenFirst = await ytm.evaluate(() => document.getElementById('ytmd-update').hidden);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children[0].webContents.send('ytmd-bar', { update: '9.9.9' }));
+  const shown = await until(() => ytm.evaluate(() => { const b = document.getElementById('ytmd-update'); return !b.hidden && b.getBoundingClientRect().width > 40 && b.title; }), 3000, 100);
   check('"Restart to update" appears only once an update is downloaded', hiddenFirst && Boolean(shown) && shown.includes('9.9.9'), String(shown));
-  await shell.screenshot({ path: path.join(__dirname, 'out', '21-update-button.png'), clip: { x: 600, y: 0, width: 640, height: 44 } });
+  await ytm.screenshot({ path: path.join(__dirname, 'out', '21-update-button.png'), clip: { x: 0, y: 0, width: 900, height: 64 } });
 
   await app.close().catch(() => {});
   finish();

@@ -44,14 +44,18 @@ function skipAdvert() {
 }
 
 // Waits (skipping adverts) until real music has been playing for a moment.
-const waitForMusic = (ytm, timeout = 120000) =>
-  until(async () => {
+function waitForMusic(ytm, timeout = 240000) {
+  let looks = 0; // in a row: two adverts can have a short gap between them
+  return until(async () => {
     await ytm.evaluate(skipAdvert);
-    return ytm.evaluate(() => {
+    const music = await ytm.evaluate(() => {
       const v = document.querySelector('ytmusic-player video') || document.querySelector('video');
       return !document.querySelector('ytmusic-player .ad-showing') && v && v.currentTime > 1;
     });
+    looks = music ? looks + 1 : 0;
+    return looks > 5;
   }, timeout);
+}
 
 // Starts the app on a fresh profile test/out/profile-<name> with the given saved
 // settings, gives YouTube Music time to load, and reports a page crash if one happens.
