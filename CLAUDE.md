@@ -15,6 +15,7 @@ Electron window around the real music.youtube.com, with its own colours, lyrics,
 ## Build and test
 - `npm start`, `npm run build`. Tests drive the real app, signed out and muted: `node test/lyrics.js`, `features.js`, `page-cd.js`..., and `npm test -- --no-media-keys`.
 - Probes and pictures go in `test/out` (not in git). Test windows open off the owner's screen by themselves (`TEST_MODE` in `main.js`); anything that must be seen goes on the second monitor (left of the main one), never the main one.
+- Newer Electron (security fixes, about every week): same first number = fixes only. `npm install --save-dev electron@<version>`, then `node node_modules/electron/install.js` (npm does not download the browser itself), every suite, the glass on a real screen, `test/update.js` on a build.
 - Release: bump the version, PR into `main`, build, then `gh release create` with the exe, `.blockmap` and `latest.yml`. Ask the owner before publishing. Installed copies update themselves.
 
 ## What bites
